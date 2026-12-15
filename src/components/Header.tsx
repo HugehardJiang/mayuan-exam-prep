@@ -1,16 +1,9 @@
+import { BookOpen, Clock, Database, RotateCcw, Search, Volume2, VolumeX } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import {
-  BookOpen,
-  Clock,
-  Database,
-  Moon,
-  RotateCcw,
-  Search,
-  Sun,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import { FOCUS_RING } from '../lib/motion';
+import { cn } from '../lib/utils';
 import type { ActiveTab, ThemeMode } from '../types';
+import { SmoothTabs, type SmoothTabItem, ThemeSwitch } from './bui';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -54,32 +47,43 @@ export const Header: React.FC<HeaderProps> = ({
 
   const badgeCount = dueReviewCount > 0 ? dueReviewCount : wrongBookCount;
 
-  const tabs: { id: ActiveTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'study', label: '学习刷题', icon: <BookOpen className="h-3.5 w-3.5" /> },
-    { id: 'mock', label: '30分模考', icon: <Clock className="h-3.5 w-3.5" /> },
-    {
-      id: 'review',
-      label: '错题本',
-      icon: <RotateCcw className="h-3.5 w-3.5" />,
-      badge: badgeCount > 0 ? badgeCount : undefined,
-    },
-  ];
-
-  const activeIdx = Math.max(
-    0,
-    tabs.findIndex((t) => t.id === activeTab),
+  const navItems: SmoothTabItem[] = useMemo(
+    () => [
+      { id: 'study', title: '学习刷题', icon: BookOpen },
+      { id: 'mock', title: '全真模考', icon: Clock },
+      {
+        id: 'review',
+        title: '错题复习',
+        icon: RotateCcw,
+        badge: badgeCount > 0 ? badgeCount : undefined,
+        badgeTone: dueReviewCount > 0 ? 'danger' : 'default',
+      },
+    ],
+    [badgeCount, dueReviewCount],
   );
 
+  const countdownLabel =
+    daysLeft === null
+      ? '设置考期'
+      : daysLeft > 0
+        ? `距机考 ${daysLeft} 天`
+        : daysLeft === 0
+          ? '今日机考'
+          : '重设考期';
+
   return (
-    <header className="sticky top-0 z-30 bg-[#F4EEE2]/80 backdrop-blur-md dark:bg-[#12100E]/80">
+    <header className="sticky top-0 z-30 border-b border-black/[0.13] bg-white/85 backdrop-blur-md dark:border-white/[0.14] dark:bg-zinc-950/85">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-        {/* Left: Seal Brand + Serif Wordmark + Gold Countdown Pill */}
-        <div className="flex items-center gap-2.5">
-          <div className="seal h-8 w-8 shrink-0 flex-col text-[11px] leading-[1.05]">
+        {/* Left: Monochrome Architectural Brand + Wordmark + Exam Countdown Pill */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div
+            aria-hidden="true"
+            className="flex size-8 shrink-0 flex-col items-center justify-center rounded-lg border border-black/[0.12] bg-zinc-950 text-[10px] font-bold leading-[1.08] text-white select-none dark:border-white/[0.15] dark:bg-zinc-50 dark:text-zinc-950"
+          >
             <span>马</span>
             <span>原</span>
           </div>
-          <span className="font-serif-cn text-base font-bold tracking-wider text-slate-900 dark:text-slate-50">
+          <span className="truncate text-[15px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             马原备考通
           </span>
 
@@ -88,126 +92,113 @@ export const Header: React.FC<HeaderProps> = ({
               type="date"
               value={examDate}
               autoFocus
+              aria-label="设置机考日期"
               onChange={(e) => {
                 if (e.target.value) onChangeExamDate(e.target.value);
               }}
               onBlur={() => setEditingDate(false)}
-              className="rounded-md border border-amber-500/40 bg-white px-1.5 py-0.5 text-xs text-slate-800 outline-none dark:bg-slate-800 dark:text-slate-100"
+              className={cn(
+                'h-7 rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900 tabular-nums dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100',
+                FOCUS_RING,
+              )}
             />
           ) : (
             <button
               type="button"
               onClick={() => setEditingDate(true)}
               title="点击修改机考日期"
-              className="hidden rounded-full border border-amber-500/40 bg-amber-50/70 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 transition hover:border-amber-500 hover:bg-amber-100/70 md:inline-block dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-300"
+              className={cn(
+                'hidden shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 tabular-nums transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 lg:inline-flex dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                FOCUS_RING,
+              )}
             >
-              {daysLeft === null
-                ? '设置考期'
-                : daysLeft > 0
-                  ? `距机考 ${daysLeft} 天`
-                  : daysLeft === 0
-                    ? '今日机考'
-                    : '重设考期'}
+              {countdownLabel}
             </button>
           )}
         </div>
 
-        {/* Center: Equal-width Tabs with Sliding Indicator */}
-        <nav
-          aria-label="主导航"
-          className="relative flex items-center rounded-xl border border-amber-500/20 bg-slate-200/60 p-1 dark:border-amber-400/15 dark:bg-slate-800/80"
-        >
-          <div className="relative flex items-center">
-            <span
-              aria-hidden="true"
-              className="tab-indicator pointer-events-none absolute top-0 bottom-0 left-0 w-24 rounded-lg bg-white shadow-xs sm:w-28 dark:bg-slate-700"
-              style={{ transform: `translateX(${activeIdx * 100}%)` }}
-            />
-            {tabs.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => onTabChange(tab.id)}
-                  className={`relative z-10 flex w-24 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-semibold transition-colors duration-200 sm:w-28 sm:gap-1.5 sm:text-sm ${
-                    active
-                      ? 'text-slate-900 dark:text-slate-50'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-                  }`}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  {tab.badge !== undefined && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                        dueReviewCount > 0
-                          ? 'bg-rose-500 text-white'
-                          : 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
-                      }`}
-                    >
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        {/* Center (Desktop): BUI SmoothTabs Primary Navigation */}
+        <nav aria-label="主导航" className="hidden md:flex">
+          <SmoothTabs
+            items={navItems}
+            value={activeTab}
+            onChange={(id) => onTabChange(id as ActiveTab)}
+            label="主导航"
+          />
         </nav>
 
-        {/* Right: Search, Backup, Sound, Theme */}
-        <div className="flex items-center gap-1">
+        {/* Right: ⌘K Search Trigger Pill + Backup + Sound + ThemeSwitch */}
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenSearchModal}
             aria-label="全局搜题"
             title="全局搜题 (⌘K / Ctrl+K)"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className={cn(
+              'inline-flex h-8 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-600 transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+              FOCUS_RING,
+            )}
           >
-            <Search className="h-4 w-4" />
+            <Search aria-hidden="true" className="size-3.5" />
+            <span className="hidden sm:inline">搜题</span>
+            <kbd className="bui-mono hidden rounded border border-zinc-200 bg-white px-1 py-0.2 text-[10px] font-medium text-zinc-500 sm:inline-block dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400">
+              ⌘K
+            </kbd>
           </button>
 
           <button
             type="button"
             onClick={onOpenBackupModal}
+            aria-label="备份与设置"
             title="备份与笔记设置"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className={cn(
+              'inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-zinc-600 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 sm:px-2.5 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
+              FOCUS_RING,
+            )}
           >
-            <Database className="h-4 w-4" />
-            <span className="hidden sm:inline">备份与设置</span>
+            <Database aria-hidden="true" className="size-3.5" />
+            <span className="hidden xl:inline">备份与设置</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleSound}
             aria-label={soundEnabled ? '关闭答题音效' : '开启答题音效'}
+            aria-pressed={soundEnabled}
             title={soundEnabled ? '音效已开启（点击静音）' : '音效已静音（点击开启）'}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800"
+            className={cn(
+              'flex size-8 items-center justify-center rounded-lg border border-transparent transition-colors duration-150 ease-out hover:bg-zinc-100 dark:hover:bg-zinc-900',
+              soundEnabled
+                ? 'text-zinc-900 dark:text-zinc-100'
+                : 'text-zinc-400 dark:text-zinc-500',
+              FOCUS_RING,
+            )}
           >
             {soundEnabled ? (
-              <Volume2 className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <Volume2 aria-hidden="true" className="size-4" />
             ) : (
-              <VolumeX className="h-4 w-4 text-slate-400" />
+              <VolumeX aria-hidden="true" className="size-4" />
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label="切换浅色/深色主题"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-400" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
+          <ThemeSwitch size="sm" theme={theme} onThemeChange={() => onToggleTheme()} />
         </div>
       </div>
 
-      {/* Gold Hairline Divider */}
-      <div className="hairline-gold" />
+      {/* Mobile Primary Navigation Row */}
+      <nav
+        aria-label="移动端主导航"
+        className="flex justify-center border-t border-black/[0.06] px-3 py-2 md:hidden dark:border-white/[0.08]"
+      >
+        <SmoothTabs
+          items={navItems}
+          value={activeTab}
+          onChange={(id) => onTabChange(id as ActiveTab)}
+          label="移动端主导航"
+          tablistClassName="w-full justify-between"
+          tabClassName="flex-1 px-2.5 py-1.5 text-xs"
+        />
+      </nav>
     </header>
   );
 };

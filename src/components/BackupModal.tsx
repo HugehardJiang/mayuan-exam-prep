@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { Download, FileUp, RotateCcw, Trash2, X } from 'lucide-react';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { Download, FileUp, RotateCcw, Save } from 'lucide-react';
+import React, { useState } from 'react';
+import { FOCUS_RING } from '../lib/motion';
+import { cn } from '../lib/utils';
 import type {
   BackupPayload,
   ChapterMeta,
@@ -10,6 +11,21 @@ import type {
 } from '../types';
 import { parseMarkdownToSectionNote } from '../utils/notesLoader';
 import { buildBackupPayload, validateAndParseBackup } from '../utils/storage';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  HoldButton,
+  InlineAlert,
+  type InlineAlertTone,
+  SmoothTabs,
+  buttonVariants,
+} from './bui';
 
 interface BackupModalProps {
   open: boolean;
@@ -27,6 +43,12 @@ interface BackupModalProps {
   onResetCustomNotes: () => void;
   onResetAllProgress: () => void;
   onNotify: (msg: string) => void;
+}
+
+interface StatusMessage {
+  tone: InlineAlertTone;
+  title: string;
+  description?: string;
 }
 
 const DEFAULT_NOTE_TEMPLATE = '## 核心考点\n在此输入背诵内容，用 {{关键词}} 标记挖空词。\n';
@@ -49,7 +71,7 @@ function getMarkdownForSection(notesMap: Record<string, SectionNote>, sectionId:
   return note ? sectionNoteToMarkdown(note) : DEFAULT_NOTE_TEMPLATE;
 }
 
-const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
+const BackupModalContent: React.FC<Omit<BackupModalProps, 'open' | 'onClose'>> = ({
   initialSectionId,
   chapters,
   notesMap,
@@ -57,7 +79,6 @@ const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
   records,
   examHistory,
   examDate,
-  onClose,
   onRestoreBackup,
   onSaveCustomSectionNote,
   onImportNotesJson,
@@ -71,10 +92,7 @@ const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
   const [markdownText, setMarkdownText] = useState<string>(() =>
     getMarkdownForSection(notesMap, initialSec),
   );
-  const [confirmResetProgress, setConfirmResetProgress] = useState(false);
-
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(true, dialogRef, onClose);
+  const [statusAlert, setStatusAlert] = useState<StatusMessage | null>(null);
 
   const allSections = chapters.flatMap((ch) =>
     ch.sections.map((sec) => ({ ...sec, chapterTitle: ch.title })),
@@ -83,6 +101,7 @@ const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
   const handleSelectSection = (secId: string) => {
     setSelectedSecId(secId);
     setMarkdownText(getMarkdownForSection(notesMap, secId));
+    setStatusAlert(null);
   };
 
   const handleExportProgress = () => {
@@ -99,6 +118,11 @@ const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
     a.download = `mayuan-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    setStatusAlert({
+      tone: 'success',
+      title: '已导出学习进度备份 JSON',
+      description: `包含 ${Object.keys(records).length} 题记录与 ${examHistory.length} 次模考历史。`,
+    });
     onNotify('已导出学习进度备份 JSON');
   };
 
@@ -110,9 +134,21 @@ const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
       const text = await file.text();
       const payload = validateAndParseBackup(text);
       onRestoreBackup(payload);
-      onNotify(`已恢复备份：包含 ${Object.keys(payload.records).length} 题学习记录`);
+      const count = Object.keys(payload.records).length;
+      setStatusAlert({
+        tone: 'success',
+        title: '备份恢复成功',
+        description: `已恢复 ${count} 题学习记录与 ${payload.examHistory.length} 条模考记录。`,
+      });
+      onNotify(`已恢复备份：包含 ${count} 题学习记录`);
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : '导入失败');
+      const msg = err instanceof Error ? err.message : '导入失败，请检查 JSON 文件格式';
+      setStatusAlert({
+        tone: 'danger',
+        title: '备份文件校验失败',
+        description: msg,
+      });
+      onNotify(msg);
     }
   };
 
@@ -131,7 +167,9 @@ const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
         );
         onSaveCustomSectionNote(selectedSecId, parsed);
         setMarkdownText(text);
-        onNotify(`已导入本节 Markdown 笔记：${secMeta?.title ?? selectedSecId}`);
+        const msg = `已导入本节 Markdown 笔记：${secMeta?.title ?? selectedSecId}`;
+        setStatusAlert({ tone: 'success', title: msg });
+        onNotify(msg);
       } else {
         const json = JSON.parse(text) as { sections?: Record<string, SectionNote> };
         if (!json.sections || typeof json.sections !== 'object') {
@@ -141,10 +179,18 @@ const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
         if (json.sections[selectedSecId]) {
           setMarkdownText(sectionNoteToMarkdown(json.sections[selectedSecId]));
         }
-        onNotify(`已导入 ${Object.keys(json.sections).length} 个小节的知识点笔记`);
+        const msg = `已导入 ${Object.keys(json.sections).length} 个小节的知识点笔记`;
+        setStatusAlert({ tone: 'success', title: msg });
+        onNotify(msg);
       }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : '笔记导入失败');
+      const msg = err instanceof Error ? err.message : '笔记导入失败';
+      setStatusAlert({
+        tone: 'danger',
+        title: '知识点导入失败',
+        description: msg,
+      });
+      onNotify(msg);
     }
   };
 
@@ -156,214 +202,242 @@ const BackupModalInner: React.FC<Omit<BackupModalProps, 'open'>> = ({
       secMeta?.title ?? selectedSecId,
     );
     onSaveCustomSectionNote(selectedSecId, parsed);
+    setStatusAlert({
+      tone: 'success',
+      title: '本节背诵笔记已保存',
+      description: `${secMeta?.chapterTitle ?? ''} · ${secMeta?.title ?? selectedSecId}`,
+    });
     onNotify('本节背诵笔记已保存！');
   };
 
+  const tabItems = [
+    { id: 'backup', title: '进度备份与恢复' },
+    { id: 'notes', title: '背诵知识点编辑 / 导入' },
+  ];
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-      onClick={onClose}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="进度备份与知识点管理"
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        className="card-elevated animate-enter flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-[#FCFAF5] shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTab('backup')}
-              className={`font-serif-cn rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                tab === 'backup'
-                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              进度备份与恢复
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('notes')}
-              className={`font-serif-cn rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                tab === 'notes'
-                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              背诵知识点编辑 / 导入
-            </button>
-          </div>
+    <div className="space-y-5 p-5">
+      <SmoothTabs
+        items={tabItems}
+        value={tab}
+        onChange={(id) => {
+          setTab(id as 'backup' | 'notes');
+          setStatusAlert(null);
+        }}
+        label="备份与笔记切换"
+      />
 
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-              v{__APP_VERSION__}
-            </span>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="关闭弹窗"
-              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-        <div className="hairline-gold" />
+      {statusAlert && (
+        <InlineAlert
+          tone={statusAlert.tone}
+          title={statusAlert.title}
+          description={statusAlert.description}
+          onDismiss={() => setStatusAlert(null)}
+        />
+      )}
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5">
-          {tab === 'backup' ? (
-            <div className="space-y-5">
-              <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-                <h3 className="text-sm font-bold text-stone-900 dark:text-slate-100">
-                  导出 / 导入学习进度 JSON
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-stone-500 dark:text-slate-400">
-                  所有刷题记录、错题本、艾宾浩斯复习计划、收藏与模考历史默认保存在浏览器
-                  localStorage 中。建议定期导出备份以防清理浏览器缓存丢失数据。
-                </p>
+      {tab === 'backup' ? (
+        <div className="space-y-4">
+          {/* JSON Export / Import Card */}
+          <Card radius="2xl" surface="subtle">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">导出 / 导入学习进度 JSON</CardTitle>
+              <CardDescription className="text-xs leading-relaxed">
+                包含刷题记录、错题本、艾宾浩斯复习计划、收藏与模考历史。建议定期导出备份以防清理浏览器缓存丢失数据。
+              </CardDescription>
+            </CardHeader>
 
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={handleExportProgress}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>导出完整进度备份 (.json)</span>
-                  </button>
-
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                    <FileUp className="h-3.5 w-3.5" />
-                    <span>导入并恢复备份 (.json)</span>
-                    <input
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={handleImportProgressFile}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-4 dark:border-rose-500/30 dark:bg-rose-500/10">
-                <h3 className="text-sm font-bold text-rose-800 dark:text-rose-200">清空学习数据</h3>
-                <p className="mt-1 text-xs text-rose-700/80 dark:text-rose-300/80">
-                  将重置全部做题进度、错题本与模考记录（不会删除内置题库和知识点）。
-                </p>
-                {!confirmResetProgress ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmResetProgress(true)}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:bg-slate-900 dark:text-rose-300"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>重置全部学习记录</span>
-                  </button>
-                ) : (
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onResetAllProgress();
-                        setConfirmResetProgress(false);
-                        onNotify('已清空全部学习进度');
-                      }}
-                      className="rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
-                    >
-                      确定清空（不可撤销）
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmResetProgress(false)}
-                      className="rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                    >
-                      取消
-                    </button>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-3 divide-x divide-zinc-200 rounded-xl border border-zinc-200 bg-white py-2.5 text-center dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
+                <div>
+                  <div className="text-sm font-semibold text-zinc-950 tabular-nums dark:text-zinc-50">
+                    {Object.keys(records).length}
                   </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <select
-                  value={selectedSecId}
-                  onChange={(e) => handleSelectSection(e.target.value)}
-                  className="max-w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                >
-                  {allSections.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.chapterTitle} · {s.title}
-                    </option>
-                  ))}
-                </select>
-
-                <div className="flex items-center gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                    <FileUp className="h-3.5 w-3.5" />
-                    <span>导入 .md / .json</span>
-                    <input
-                      type="file"
-                      accept=".md,.markdown,.json"
-                      onChange={handleImportNotesJsonFile}
-                      className="hidden"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onResetCustomNotes();
-                      onNotify('已恢复全部内置背诵知识点');
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs text-stone-600 hover:bg-stone-100 dark:border-slate-700 dark:text-slate-300"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>恢复默认</span>
-                  </button>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">刷题记录</div>
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-zinc-950 tabular-nums dark:text-zinc-50">
+                    {examHistory.length}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">模考次数</div>
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-zinc-950 tabular-nums dark:text-zinc-50">
+                    {Object.keys(customNotesMap).length}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">自定义笔记</div>
                 </div>
               </div>
 
-              <div className="text-[11px] text-stone-500 dark:text-slate-400">
-                语法说明：用{' '}
-                <code className="rounded bg-stone-100 px-1 dark:bg-slate-800">## 标题</code>{' '}
-                分条，用{' '}
-                <code className="rounded bg-stone-100 px-1 dark:bg-slate-800">{'{{关键词}}'}</code>{' '}
-                或 <code className="rounded bg-stone-100 px-1 dark:bg-slate-800">==关键词==</code>{' '}
-                标记挖空词。
-              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button size="sm" onClick={handleExportProgress}>
+                  <Download aria-hidden="true" className="size-3.5" />
+                  <span>导出完整进度备份 (.json)</span>
+                </Button>
 
-              <textarea
-                value={markdownText}
-                onChange={(e) => setMarkdownText(e.target.value)}
-                rows={12}
-                className="w-full rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-xs leading-relaxed text-stone-800 outline-none focus:border-amber-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={handleSaveMarkdown}
-                  className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
+                <label
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'cursor-pointer focus-within:ring-2 focus-within:ring-zinc-400 focus-within:ring-offset-2 focus-within:ring-offset-white dark:focus-within:ring-zinc-500 dark:focus-within:ring-offset-zinc-950',
+                  )}
                 >
-                  保存本节笔记
-                </button>
+                  <FileUp aria-hidden="true" className="size-3.5" />
+                  <span>导入并恢复备份 (.json)</span>
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleImportProgressFile}
+                    className="sr-only"
+                  />
+                </label>
               </div>
-            </div>
-          )}
+            </CardContent>
+          </Card>
+
+          {/* Full Local Data Reset Card */}
+          <Card
+            radius="2xl"
+            className="border-rose-200 bg-rose-50/40 dark:border-rose-500/25 dark:bg-rose-500/5"
+          >
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm text-rose-700 dark:text-rose-300">
+                清空本地学习数据
+              </CardTitle>
+              <CardDescription className="text-xs text-rose-600/85 dark:text-rose-300/80">
+                将重置全部做题进度、错题本与模考记录（不会删除内置题库和知识点）。此操作不可撤销。
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent>
+              <HoldButton
+                variant="danger"
+                holdDuration={1200}
+                holdingLabel="继续按住清空全部数据…"
+                completeLabel="已清空全部进度"
+                onHoldComplete={() => {
+                  onResetAllProgress();
+                  setStatusAlert({
+                    tone: 'warning',
+                    title: '已清空全部学习进度',
+                    description: '做题记录、错题本与模考历史已重置为空。',
+                  });
+                  onNotify('已清空全部学习进度');
+                }}
+                className="h-9 text-xs"
+              >
+                长按重置全部学习记录
+              </HoldButton>
+            </CardContent>
+          </Card>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <select
+              aria-label="选择要编辑的小节"
+              value={selectedSecId}
+              onChange={(e) => handleSelectSection(e.target.value)}
+              className={cn(
+                'h-8 max-w-full rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100',
+                FOCUS_RING,
+              )}
+            >
+              {allSections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.chapterTitle} · {s.title}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-2">
+              <label
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  'cursor-pointer focus-within:ring-2 focus-within:ring-zinc-400 focus-within:ring-offset-2 focus-within:ring-offset-white dark:focus-within:ring-zinc-500 dark:focus-within:ring-offset-zinc-950',
+                )}
+              >
+                <FileUp aria-hidden="true" className="size-3.5" />
+                <span>导入 .md / .json</span>
+                <input
+                  type="file"
+                  accept=".md,.markdown,.json"
+                  onChange={handleImportNotesJsonFile}
+                  className="sr-only"
+                />
+              </label>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onResetCustomNotes();
+                  setStatusAlert({
+                    tone: 'info',
+                    title: '已恢复全部内置背诵知识点',
+                  });
+                  onNotify('已恢复全部内置背诵知识点');
+                }}
+              >
+                <RotateCcw aria-hidden="true" className="size-3.5" />
+                <span>恢复默认</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            语法说明：用{' '}
+            <code className="bui-mono rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+              ## 标题
+            </code>{' '}
+            分条，用{' '}
+            <code className="bui-mono rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+              {'{{关键词}}'}
+            </code>{' '}
+            或{' '}
+            <code className="bui-mono rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+              ==关键词==
+            </code>{' '}
+            标记挖空词。
+          </div>
+
+          <textarea
+            aria-label="背诵知识点 Markdown 内容"
+            value={markdownText}
+            onChange={(e) => setMarkdownText(e.target.value)}
+            rows={12}
+            className={cn(
+              'bui-mono w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-xs leading-relaxed text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
+              FOCUS_RING,
+            )}
+          />
+
+          <div className="flex justify-end">
+            <Button size="sm" onClick={handleSaveMarkdown}>
+              <Save aria-hidden="true" className="size-3.5" />
+              <span>保存本节笔记</span>
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
-export const BackupModal: React.FC<BackupModalProps> = ({ open, ...rest }) => {
-  if (!open) return null;
-  return <BackupModalInner {...rest} />;
+export const BackupModal: React.FC<BackupModalProps> = ({ open, onClose, ...rest }) => {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title="数据备份与知识点管理"
+      description="所有学习进度保存在本地浏览器 localStorage（mayuan_prep_v1_*）"
+      headerExtra={
+        <Badge variant="outline" size="sm" className="bui-mono">
+          v{__APP_VERSION__}
+        </Badge>
+      }
+    >
+      {open && <BackupModalContent {...rest} />}
+    </Dialog>
+  );
 };

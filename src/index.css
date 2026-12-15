@@ -2,62 +2,27 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --color-amber-50: #fbf6ea;
-  --color-amber-100: #f5e9cc;
-  --color-amber-200: #ebd39b;
-  --color-amber-300: #dfb96a;
-  --color-amber-400: #d2a145;
-  --color-amber-500: #b8862b;
-  --color-amber-600: #9a6e1f;
-  --color-amber-700: #7c561a;
-  --color-amber-800: #5f4117;
-  --color-amber-900: #4a3314;
-  --color-amber-950: #2a1c0a;
-
-  --color-slate-50: #f7f3ec;
-  --color-slate-100: #ece6dc;
-  --color-slate-200: #ddd5c8;
-  --color-slate-300: #c2b9ab;
-  --color-slate-400: #988f82;
-  --color-slate-500: #6b6358;
-  --color-slate-600: #4a443c;
-  --color-slate-700: #2f2b26;
-  --color-slate-800: #221f1b;
-  --color-slate-900: #171512;
-  --color-slate-950: #0f0e0c;
-
-  --color-cinnabar-50: #fbf0ee;
-  --color-cinnabar-100: #f6deda;
-  --color-cinnabar-400: #cf5a4b;
-  --color-cinnabar-500: #b83a2e;
-  --color-cinnabar-600: #9e2f25;
-  --color-cinnabar-700: #7e251d;
-
-  --color-paper: #f4eee2;
-  --color-ink: #1c1a17;
-
-  --font-serif-cn:
-    'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif;
-}
-
 @layer base {
   :root {
     color-scheme: light;
-    --bg-canvas: #f4eee2;
-    --bg-surface: #fcfaf5;
-    --bg-muted: #ebe3d3;
-    --text-primary: #1c1a17;
-    --text-secondary: #635b50;
+    --bg-canvas: #ffffff;
+    --bg-surface: #fafafa;
+    --bg-muted: #f4f4f5;
+    --border-hairline: rgba(0, 0, 0, 0.13);
+    --text-primary: #09090b;
+    --text-secondary: #71717a;
+    --bui-leaf: #15852a;
   }
 
   .dark {
     color-scheme: dark;
-    --bg-canvas: #12100e;
-    --bg-surface: #171512;
-    --bg-muted: #221f1b;
-    --text-primary: #ece6dc;
-    --text-secondary: #988f82;
+    --bg-canvas: #09090b;
+    --bg-surface: #0a0a0a;
+    --bg-muted: #18181b;
+    --border-hairline: rgba(255, 255, 255, 0.14);
+    --text-primary: #fafafa;
+    --text-secondary: #a1a1aa;
+    --bui-leaf: #3bb44b;
   }
 
   html,
@@ -68,122 +33,97 @@
       -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
       'Noto Sans SC', 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  body {
-    position: relative;
-    background-image:
-      radial-gradient(at 12% 0%, rgba(184, 134, 43, 0.08) 0px, transparent 52%),
-      radial-gradient(at 88% 8%, rgba(184, 58, 46, 0.04) 0px, transparent 48%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.048'/%3E%3C/svg%3E");
-    background-attachment: fixed;
-  }
-
-  .dark body {
-    background-image:
-      radial-gradient(at 15% 0%, rgba(210, 161, 69, 0.07) 0px, transparent 52%),
-      radial-gradient(at 85% 12%, rgba(184, 58, 46, 0.045) 0px, transparent 48%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.038'/%3E%3C/svg%3E");
+  button {
+    cursor: pointer;
   }
 }
 
+.bui-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+
+.bui-hairline {
+  border-color: var(--border-hairline);
+}
+
+/* Transitional utility classes kept monochrome for modules pending Phase 2 migration */
 .font-serif-cn {
-  font-family: var(--font-serif-cn);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans SC', 'Segoe UI', sans-serif;
+  letter-spacing: -0.015em;
 }
 
 .card-elevated {
-  border-color: rgba(184, 134, 43, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 2px 6px rgba(28, 26, 23, 0.04),
-    0 14px 32px -14px rgba(42, 28, 10, 0.12);
+  border-color: rgb(228 228 231);
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .dark .card-elevated {
-  border-color: rgba(210, 161, 69, 0.15);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.03),
-    0 2px 6px rgba(0, 0, 0, 0.3),
-    0 16px 36px -14px rgba(0, 0, 0, 0.55);
+  border-color: rgb(39 39 42);
+  background-color: #09090b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
-.hairline-gold {
-  height: 1px;
-  width: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(184, 134, 43, 0.42) 25%,
-    rgba(210, 161, 69, 0.72) 50%,
-    rgba(184, 134, 43, 0.42) 75%,
-    transparent 100%
+/* View Transitions API circular reveal for ThemeSwitch */
+html[data-theme-reveal]::view-transition-old(root),
+html[data-theme-reveal]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* BUI Staggered Entrance (matched to F:\Projects\bui home.css) */
+@keyframes bui-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(2px);
+  }
+}
+
+@keyframes bui-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.bui-enter {
+  animation: bui-enter 300ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  animation-delay: calc(
+    var(--enter-index, 0) * var(--enter-stagger, 50ms) + var(--enter-delay, 0ms)
   );
 }
 
-.seal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--color-cinnabar-500);
-  color: #fcfaf5;
-  font-family: var(--font-serif-cn);
-  font-weight: 700;
-  border-radius: 3px 5px 4px 6px;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
-    inset 0 1px 4px rgba(60, 12, 8, 0.35),
-    0 2px 6px rgba(184, 58, 46, 0.25);
-  user-select: none;
+@media (prefers-reduced-motion: reduce) {
+  .bui-enter {
+    animation: bui-fade 150ms ease-out backwards;
+  }
 }
 
-.tab-indicator {
-  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-/* Core motion keyframes */
+/* Core interaction keyframes (EASE_OUT: cubic-bezier(0.23, 1, 0.32, 1)) */
 @keyframes enter-fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(6px);
+    filter: blur(2px);
   }
 }
 
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(8px);
   }
 }
 
 @keyframes question-slide-in {
   from {
     opacity: 0;
-    transform: translateX(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes option-pop {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.018);
-  }
-  100% {
-    transform: scale(1);
+    transform: translateX(8px);
   }
 }
 
@@ -193,58 +133,31 @@
     transform: translateX(0);
   }
   20% {
-    transform: translateX(-5px);
+    transform: translateX(-4px);
   }
   45% {
-    transform: translateX(5px);
+    transform: translateX(4px);
   }
   70% {
-    transform: translateX(-3px);
+    transform: translateX(-2px);
   }
   85% {
-    transform: translateX(2px);
-  }
-}
-
-@keyframes combo-pop {
-  0% {
-    opacity: 0.5;
-    transform: scale(0.75);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
+    transform: translateX(1px);
   }
 }
 
 @keyframes float-up {
   0% {
     opacity: 0;
-    transform: translateY(6px) scale(0.9);
+    transform: translateY(6px);
   }
   20% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
   100% {
     opacity: 0;
-    transform: translateY(-22px) scale(1.04);
-  }
-}
-
-@keyframes cloze-pop {
-  0% {
-    transform: scale(0.92);
-  }
-  50% {
-    transform: scale(1.06);
-  }
-  100% {
-    transform: scale(1);
+    transform: translateY(-18px);
   }
 }
 
@@ -257,125 +170,38 @@
   }
 }
 
-/* Opening ceremony & ambient ink keyframes */
-@keyframes ink-spread {
-  0% {
-    opacity: 0;
-    transform: scale(0.2);
-  }
-  100% {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-}
-
-@keyframes seal-press {
-  0% {
-    opacity: 0;
-    transform: scale(1.8) rotate(-12deg);
-  }
-  58% {
-    opacity: 1;
-    transform: scale(0.94) rotate(-3deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(-4deg);
-  }
-}
-
-@keyframes seal-bleed {
-  0% {
-    opacity: 0;
-    transform: scale(0.7);
-  }
-  30% {
-    opacity: 0.45;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.85);
-  }
-}
-
-@keyframes char-rise {
-  0% {
-    opacity: 0;
-    transform: translateY(14px);
-    filter: blur(6px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
-
-@keyframes line-draw {
-  from {
-    transform: scaleX(0);
-    opacity: 0.4;
-  }
-  to {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-}
-
-@keyframes splash-exit {
-  0% {
-    clip-path: inset(0 0 0 0);
-    opacity: 1;
-  }
-  100% {
-    clip-path: inset(0 0 100% 0);
-    opacity: 0.2;
-  }
-}
-
-@keyframes ink-drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  33% {
-    transform: translate3d(24px, -18px, 0) scale(1.04);
-  }
-  66% {
-    transform: translate3d(-18px, 14px, 0) scale(0.97);
-  }
-}
-
 .animate-enter {
-  animation: enter-fade-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: enter-fade-up 300ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
 
 .animate-page-in {
-  animation: page-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: page-in 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
 
 .animate-question-in {
-  animation: question-slide-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: question-slide-in 220ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
 
 .animate-option-pop {
-  animation: option-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition:
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .animate-shake {
-  animation: gentle-shake 320ms ease-in-out;
+  animation: gentle-shake 280ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .animate-combo-pop {
-  animation: combo-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: enter-fade-up 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .animate-float-up {
-  animation: float-up 750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: float-up 700ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
 .animate-cloze-pop {
-  animation: cloze-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .animate-shimmer {
@@ -388,61 +214,23 @@
   position: absolute;
   inset: 0;
   width: 55%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
   animation: shimmer-sweep 2.2s ease-in-out infinite;
-}
-
-.ink-spread {
-  animation: ink-spread 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.seal-press {
-  animation: seal-press 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.seal-bleed {
-  animation: seal-bleed 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.char-rise {
-  animation: char-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.line-draw {
-  transform-origin: left center;
-  animation: line-draw 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.splash-exit {
-  animation: splash-exit 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.ink-drift {
-  animation: ink-drift 40s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-enter,
   .animate-page-in,
   .animate-question-in,
-  .animate-option-pop,
   .animate-shake,
   .animate-combo-pop,
   .animate-float-up,
-  .animate-cloze-pop,
-  .animate-shimmer::after,
-  .ink-spread,
-  .seal-press,
-  .seal-bleed,
-  .char-rise,
-  .line-draw,
-  .splash-exit,
-  .ink-drift {
+  .animate-shimmer::after {
     animation: none !important;
   }
 }
 
-/* Custom thin scrollbars for study tree and answer grid */
+/* Monochrome thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -453,10 +241,18 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(154, 110, 31, 0.25);
+  background: rgba(113, 113, 122, 0.25);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(154, 110, 31, 0.45);
+  background: rgba(113, 113, 122, 0.45);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.22);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.42);
 }

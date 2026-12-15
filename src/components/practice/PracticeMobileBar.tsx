@@ -1,5 +1,7 @@
-import React from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import React from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '../bui';
 
 interface PracticeMobileBarProps {
   isFirst: boolean;
@@ -22,36 +24,43 @@ export const PracticeMobileBar: React.FC<PracticeMobileBarProps> = ({
   onNext,
   onSubmitMulti,
 }) => {
-  return (
-    <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-amber-500/20 bg-[#F4EEE2]/95 px-4 py-2.5 backdrop-blur-md sm:hidden dark:border-slate-800 dark:bg-[#12100E]/95">
-      <button
-        type="button"
+  const bar = (
+    <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-zinc-200 bg-white/95 px-4 py-2.5 backdrop-blur-md sm:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
+      <Button
+        variant="outline"
+        size="default"
         disabled={isFirst}
         onClick={onPrev}
-        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white py-2.5 text-xs font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        className="flex-1 gap-1 text-xs"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft aria-hidden="true" className="size-3.5" />
         <span>上一题</span>
-      </button>
+      </Button>
+
       {!isInstant && !isGraded ? (
-        <button
-          type="button"
+        <Button
+          variant="default"
+          size="default"
           disabled={draftCount === 0}
           onClick={onSubmitMulti}
-          className="flex-[2] rounded-xl bg-amber-600 py-2.5 text-xs font-bold text-white disabled:opacity-45 dark:bg-amber-500 dark:text-slate-950"
+          className="flex-[2] text-xs font-semibold tabular-nums"
         >
           提交答案 ({draftCount}项)
-        </button>
+        </Button>
       ) : (
-        <button
-          type="button"
+        <Button
+          variant="default"
+          size="default"
           onClick={onNext}
-          className="inline-flex flex-[2] items-center justify-center gap-1 rounded-xl bg-[#1C1A17] py-2.5 text-xs font-bold text-white dark:bg-amber-500 dark:text-slate-950"
+          className="flex-[2] gap-1 text-xs font-semibold"
         >
           <span>{isLast ? '完成本组' : '下一题'}</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </button>
+          <ArrowRight aria-hidden="true" className="size-3.5" />
+        </Button>
       )}
     </div>
   );
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(bar, document.body);
 };

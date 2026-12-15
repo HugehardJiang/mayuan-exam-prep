@@ -1,6 +1,6 @@
-import React from 'react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
-import { CircularProgress } from '../CircularProgress';
+import React from 'react';
+import { Button, Card, ProgressRing, RollingNumber } from '../bui';
 
 interface PracticeSummaryProps {
   title: string;
@@ -40,74 +40,66 @@ export const PracticeSummary: React.FC<PracticeSummaryProps> = ({
         ? '表现不错！错题已自动收录巩固'
         : '完成本轮！重刷一遍错题效果更好';
 
+  const ringTone = accuracy >= 80 ? 'success' : accuracy >= 60 ? 'warning' : 'danger';
+
   return (
-    <div className="card-elevated animate-enter rounded-2xl border bg-[#FCFAF5] p-8 text-center dark:bg-slate-900">
+    <Card radius="2xl" surface="default" className="bui-enter p-6 text-center sm:p-8">
       <div className="flex justify-center">
-        <CircularProgress
-          size={88}
-          strokeWidth={7}
-          percent={accuracy}
-          colorClass={accuracy >= 80 ? 'stroke-emerald-500' : 'stroke-amber-500'}
-        >
-          <span className="font-serif-cn text-lg font-bold text-slate-900 dark:text-slate-100">
-            {accuracy}%
+        <ProgressRing size={92} strokeWidth={6} percent={accuracy} tone={ringTone}>
+          <span className="text-lg font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+            <RollingNumber value={accuracy} />%
           </span>
-        </CircularProgress>
+        </ProgressRing>
       </div>
 
-      <h3 className="font-serif-cn mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">
+      <h3 className="mt-4 text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
         {headline}
       </h3>
-      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{title}</p>
+      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{title}</p>
 
-      <div className="mx-auto mt-5 grid max-w-md grid-cols-3 gap-3">
-        <div className="rounded-xl bg-white/80 p-3 dark:bg-slate-800">
-          <div className="text-xs text-slate-500">答对题数</div>
-          <div className="font-serif-cn mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
-            {correctCount}/{doneCount}
+      <div className="mx-auto mt-6 grid max-w-md grid-cols-3 gap-3">
+        <Card radius="xl" surface="subtle" className="p-3.5">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">答对题数</div>
+          <div className="mt-1 text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <RollingNumber value={correctCount} />/{doneCount}
           </div>
-        </div>
-        <div className="rounded-xl bg-white/80 p-3 dark:bg-slate-800">
-          <div className="text-xs text-slate-500">均题耗时</div>
-          <div className="font-serif-cn mt-1 text-lg font-bold">{avgSec}s</div>
-        </div>
-        <div className="rounded-xl bg-white/80 p-3 dark:bg-slate-800">
-          <div className="text-xs text-slate-500">{wrongBookMode ? '已移出错题' : '最高连击'}</div>
-          <div className="font-serif-cn mt-1 text-lg font-bold text-amber-600 dark:text-amber-400">
-            {wrongBookMode ? graduatedCount : `${combo} 连击`}
+        </Card>
+        <Card radius="xl" surface="subtle" className="p-3.5">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">均题耗时</div>
+          <div className="mt-1 text-lg font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+            <RollingNumber value={avgSec} />s
           </div>
-        </div>
+        </Card>
+        <Card radius="xl" surface="subtle" className="p-3.5">
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">
+            {wrongBookMode ? '已移出错题' : '当前连击'}
+          </div>
+          <div className="mt-1 text-lg font-semibold tabular-nums text-orange-600 dark:text-orange-400">
+            <RollingNumber value={wrongBookMode ? graduatedCount : combo} />
+            {wrongBookMode ? '' : ' 连击'}
+          </div>
+        </Card>
       </div>
 
       <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-        <button
-          type="button"
-          onClick={onRestart}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
+        <Button variant="outline" size="sm" onClick={onRestart} className="gap-1.5">
+          <RotateCcw aria-hidden="true" className="size-3.5" />
           <span>再刷一遍</span>
-        </button>
+        </Button>
+
         {onNextSection && (
-          <button
-            type="button"
-            onClick={onNextSection}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
-          >
+          <Button variant="default" size="sm" onClick={onNextSection} className="gap-1.5">
             <span>{nextSectionLabel || '进入下一节'}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
+            <ArrowRight aria-hidden="true" className="size-3.5" />
+          </Button>
         )}
+
         {onExit && (
-          <button
-            type="button"
-            onClick={onExit}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
-          >
+          <Button variant="outline" size="sm" onClick={onExit}>
             {exitLabel}
-          </button>
+          </Button>
         )}
       </div>
-    </div>
+    </Card>
   );
 };

@@ -1,5 +1,7 @@
+import { BookOpen, Menu, PenLine, Shuffle } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import { Menu, Shuffle, X } from 'lucide-react';
+import { FOCUS_RING } from '../lib/motion';
+import { cn } from '../lib/utils';
 import type {
   BankFilter,
   BankMeta,
@@ -14,7 +16,8 @@ import { type DailyStats, isDueForEbbinghaus } from '../utils/storage';
 import { DailyMomentumBar } from './DailyMomentumBar';
 import { NotesCard } from './NotesCard';
 import { PracticeView } from './PracticeView';
-import { SidebarTree } from './SidebarTree';
+import { SidebarDrawer, SidebarTree } from './SidebarTree';
+import { Button, SmoothTabs, type SmoothTabItem } from './bui';
 
 export type PracticeFilterMode = 'all' | 'unanswered' | 'judge' | 'single' | 'multiple' | 'wrong';
 
@@ -85,6 +88,7 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
   const [shuffleOrder, setShuffleOrder] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
   const [sprintQuestions, setSprintQuestions] = useState<Question[] | null>(null);
+  const [highlightPointId, setHighlightPointId] = useState<string | null>(null);
 
   const questionsBySection = useMemo(() => {
     const map = new Map<string, Question[]>();
@@ -178,9 +182,19 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
   const handleSelectSection = (secId: string) => {
     onSelectSection(secId);
     setSprintQuestions(null);
+    setHighlightPointId(null);
     setViewMode('notes');
     setFilterMode('all');
     setMobileTreeOpen(false);
+  };
+
+  const handleJumpToNote = (sectionId: string, pointId?: string) => {
+    if (sectionId && sectionId !== currentInfo.section.id) {
+      onSelectSection(sectionId);
+    }
+    setSprintQuestions(null);
+    setViewMode('notes');
+    setHighlightPointId(pointId ?? null);
   };
 
   const handleQuickSprint = () => {
@@ -226,6 +240,21 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
     ...(counts.wrong > 0 ? [{ id: 'wrong' as const, label: '错题', count: counts.wrong }] : []),
   ];
 
+  const modeTabs: SmoothTabItem[] = useMemo(() => {
+    const items: SmoothTabItem[] = [{ id: 'notes', title: '背诵要点', icon: BookOpen }];
+    if (sectionQuestions.length > 0) {
+      items.push({
+        id: 'practice',
+        title: '刷题练习',
+        icon: PenLine,
+        badge: sectionQuestions.length,
+      });
+    }
+    return items;
+  }, [sectionQuestions.length]);
+
+  const activeViewMode = sectionQuestions.length === 0 ? 'notes' : viewMode;
+
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6">
       <DailyMomentumBar
@@ -245,6 +274,7 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
             soundEnabled={soundEnabled}
             autoAdvance={autoAdvance}
             onToggleAutoAdvance={onToggleAutoAdvance}
+            onJumpToNote={handleJumpToNote}
             onCelebrate={onCelebrate}
             onRecordAnswer={onRecordAnswer}
             onToggleBookmark={onToggleBookmark}
@@ -254,60 +284,41 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
         </div>
       ) : (
         <>
-          {/* Mobile Drawer Button */}
-          <div className="flex items-center justify-between lg:hidden">
-            <button
-              type="button"
+          {/* Mobile Drawer Trigger */}
+          <div className="flex items-center justify-between gap-3 lg:hidden">
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setMobileTreeOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="shrink-0 gap-1.5"
             >
-              <Menu className="h-4 w-4" />
+              <Menu aria-hidden="true" className="size-3.5" />
               <span>目录</span>
-            </button>
-            <span className="truncate pl-3 text-xs text-slate-500 dark:text-slate-400">
+            </Button>
+            <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">
               {currentInfo.chapter.title} · {currentInfo.section.title}
             </span>
           </div>
 
-          {/* Mobile Drawer */}
-          {mobileTreeOpen && (
-            <div className="fixed inset-0 z-50 flex lg:hidden">
-              <div
-                className="fixed inset-0 bg-black/40 backdrop-blur-xs"
-                onClick={() => setMobileTreeOpen(false)}
-              />
-              <div className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-[#F4EEE2] p-3 dark:bg-[#12100E]">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-serif-cn text-sm font-bold">选择章节</span>
-                  <button
-                    type="button"
-                    onClick={() => setMobileTreeOpen(false)}
-                    className="rounded-lg p-1 text-slate-500 hover:bg-slate-200 dark:text-slate-400"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="min-h-0 flex-1">
-                  <SidebarTree
-                    chapters={chapters}
-                    banks={banks}
-                    activeBank={activeBank}
-                    onChangeBank={onChangeBank}
-                    dedupeEnabled={dedupeEnabled}
-                    onToggleDedupe={onToggleDedupe}
-                    rawAllCount={rawAllCount}
-                    dedupedAllCount={dedupedAllCount}
-                    questionsBySection={questionsBySection}
-                    records={records}
-                    selectedSectionId={currentInfo.section.id}
-                    onSelectSection={handleSelectSection}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Mobile BUI Drawer */}
+          <SidebarDrawer
+            open={mobileTreeOpen}
+            onClose={() => setMobileTreeOpen(false)}
+            chapters={chapters}
+            banks={banks}
+            activeBank={activeBank}
+            onChangeBank={onChangeBank}
+            dedupeEnabled={dedupeEnabled}
+            onToggleDedupe={onToggleDedupe}
+            rawAllCount={rawAllCount}
+            dedupedAllCount={dedupedAllCount}
+            questionsBySection={questionsBySection}
+            records={records}
+            selectedSectionId={currentInfo.section.id}
+            onSelectSection={handleSelectSection}
+          />
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)]">
             {/* Desktop Sidebar */}
             <div className="hidden lg:sticky lg:top-20 lg:block lg:h-[calc(100vh-6.5rem)]">
               <SidebarTree
@@ -327,67 +338,56 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
             </div>
 
             {/* Main Focus Area: 1 Mode at a Time */}
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-xl border border-amber-500/20 bg-slate-200/60 p-1 dark:bg-slate-800/80">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('notes')}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 ${
-                      viewMode === 'notes'
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
-                    }`}
-                  >
-                    背诵要点
-                  </button>
-                  <button
-                    type="button"
-                    disabled={sectionQuestions.length === 0}
-                    onClick={() => setViewMode('practice')}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 disabled:opacity-40 ${
-                      viewMode === 'practice'
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
-                    }`}
-                  >
-                    刷题练习 ({sectionQuestions.length})
-                  </button>
-                </div>
+            <div className="min-w-0 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <SmoothTabs
+                  items={modeTabs}
+                  value={activeViewMode}
+                  label="学习模式"
+                  onChange={(id) => {
+                    setHighlightPointId(null);
+                    setViewMode(id as 'notes' | 'practice');
+                  }}
+                />
 
-                {viewMode === 'practice' && sectionQuestions.length > 0 && (
+                {activeViewMode === 'practice' && sectionQuestions.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {filterChips.map((chip) => (
-                      <button
-                        key={chip.id}
-                        type="button"
-                        onClick={() => setFilterMode(chip.id)}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                          filterMode === chip.id
-                            ? 'bg-amber-600 text-white dark:bg-amber-500 dark:text-slate-950'
-                            : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {chip.label} {chip.count}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
+                    {filterChips.map((chip) => {
+                      const active = filterMode === chip.id;
+                      return (
+                        <button
+                          key={chip.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setFilterMode(chip.id)}
+                          className={cn(
+                            'rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors duration-150',
+                            active
+                              ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100',
+                            FOCUS_RING,
+                          )}
+                        >
+                          {chip.label} {chip.count}
+                        </button>
+                      );
+                    })}
+
+                    <Button
+                      variant={shuffleOrder ? 'default' : 'outline'}
+                      size="pill"
+                      aria-pressed={shuffleOrder}
                       onClick={() => setShuffleOrder((v) => !v)}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                        shuffleOrder
-                          ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
-                          : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300'
-                      }`}
+                      className="h-7 gap-1 px-2.5 text-xs"
                     >
-                      <Shuffle className="h-3 w-3" />
+                      <Shuffle aria-hidden="true" className="size-3" />
                       <span>随机</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
 
-              {viewMode === 'notes' || sectionQuestions.length === 0 ? (
+              {activeViewMode === 'notes' ? (
                 <NotesCard
                   key={currentInfo.section.id}
                   chapterTitle={currentInfo.chapter.title}
@@ -396,9 +396,11 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
                   totalQuestions={sectionQuestions.length}
                   masteredPoints={masteredPoints}
                   soundEnabled={soundEnabled}
+                  highlightPointId={highlightPointId}
                   onToggleMasteredPoint={onToggleMasteredPoint}
                   onStartPractice={() => {
                     setFilterMode('all');
+                    setHighlightPointId(null);
                     setViewMode('practice');
                   }}
                 />
@@ -415,6 +417,7 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
                   onToggleAutoAdvance={onToggleAutoAdvance}
                   initialQuestionId={initialQuestionId}
                   onIndexChange={(qid) => onUpdateSectionCursor(currentInfo.section.id, qid)}
+                  onJumpToNote={handleJumpToNote}
                   onCelebrate={onCelebrate}
                   onNextSection={
                     nextSectionItem

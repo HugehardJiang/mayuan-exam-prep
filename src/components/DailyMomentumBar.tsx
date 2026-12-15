@@ -1,13 +1,17 @@
-import React from 'react';
 import { Flame, Sparkles, Zap } from 'lucide-react';
+import React from 'react';
+import { FOCUS_RING } from '../lib/motion';
+import { cn } from '../lib/utils';
 import type { DailyStats } from '../utils/storage';
-import { CircularProgress } from './CircularProgress';
+import { Button, Card, ProgressRing, RollingNumber, StatusPill } from './bui';
 
 interface DailyMomentumBarProps {
   stats: DailyStats;
   onCycleGoal: () => void;
   onQuickSprint: () => void;
 }
+
+const SEGMENTS = 10;
 
 export const DailyMomentumBar: React.FC<DailyMomentumBarProps> = ({
   stats,
@@ -17,6 +21,7 @@ export const DailyMomentumBar: React.FC<DailyMomentumBarProps> = ({
   const pct = Math.min(100, Math.round((stats.answered / stats.dailyGoal) * 100));
   const goalDone = stats.answered >= stats.dailyGoal;
   const remaining = Math.max(0, stats.dailyGoal - stats.answered);
+  const filledSegments = Math.floor((pct / 100) * SEGMENTS);
 
   let motivation = '先来 3 分钟热热身，轻松进入状态';
   if (goalDone) {
@@ -28,64 +33,94 @@ export const DailyMomentumBar: React.FC<DailyMomentumBarProps> = ({
   }
 
   return (
-    <div className="card-elevated animate-enter flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-[#FCFAF5]/95 px-4 py-3 dark:bg-slate-900/95">
-      <div className="flex items-center gap-3.5">
+    <Card radius="2xl" surface="default" className="bui-enter px-4 py-3.5 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onCycleGoal}
           title="点击切换每日目标 (20 / 30 / 50 / 80 题)"
-          className="group flex items-center gap-3 text-left"
+          className={cn(
+            'group -m-1.5 flex items-center gap-3.5 rounded-xl p-1.5 text-left transition-colors duration-150 hover:bg-zinc-50 dark:hover:bg-zinc-900/60',
+            FOCUS_RING,
+          )}
         >
-          <CircularProgress
-            size={48}
-            strokeWidth={4.5}
+          <ProgressRing
+            size={46}
+            strokeWidth={4}
             percent={pct}
-            colorClass={
-              goalDone ? 'stroke-emerald-600 dark:stroke-emerald-500' : 'stroke-amber-500'
-            }
-            trackClass="stroke-slate-200 dark:stroke-slate-800"
+            tone={goalDone ? 'success' : 'default'}
           >
-            <span className="font-serif-cn text-[11px] font-bold tabular-nums text-slate-900 dark:text-slate-100">
-              {pct}%
+            <span className="text-[11px] font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+              <RollingNumber value={pct} />%
             </span>
-          </CircularProgress>
+          </ProgressRing>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-serif-cn text-sm font-bold text-slate-900 dark:text-slate-100">
-                今日 <span className="tabular-nums">{stats.answered}</span> /{' '}
-                <span className="tabular-nums">{stats.dailyGoal}</span> 题
+              <span className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                今日{' '}
+                <RollingNumber
+                  value={stats.answered}
+                  className="font-semibold text-zinc-950 dark:text-zinc-50"
+                />{' '}
+                /{' '}
+                <span className="tabular-nums text-zinc-500 dark:text-zinc-400">
+                  {stats.dailyGoal}
+                </span>{' '}
+                题
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-cinnabar-500/25 bg-cinnabar-50 px-2.5 py-0.5 text-[11px] font-semibold text-cinnabar-600 dark:border-cinnabar-400/25 dark:bg-cinnabar-500/15 dark:text-cinnabar-400">
-                <Flame className="h-3 w-3 text-cinnabar-500 dark:text-cinnabar-400" />
-                连续 {stats.streakDays} 天
-              </span>
+
+              <StatusPill
+                tone={stats.streakDays > 0 ? 'warning' : 'neutral'}
+                icon={<Flame aria-hidden="true" className="size-3" />}
+              >
+                连续 <RollingNumber value={stats.streakDays} /> 天
+              </StatusPill>
+
               {goalDone && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                  <Sparkles className="h-3 w-3" />
+                <StatusPill
+                  tone="success"
+                  icon={<Sparkles aria-hidden="true" className="size-3" />}
+                >
                   已达标
-                </span>
+                </StatusPill>
               )}
             </div>
-            <p className="mt-0.5 text-[11px] text-slate-500 transition-colors group-hover:text-amber-700 dark:text-slate-400 dark:group-hover:text-amber-300">
+
+            <p className="mt-1 text-xs text-zinc-500 transition-colors duration-150 group-hover:text-zinc-900 dark:text-zinc-400 dark:group-hover:text-zinc-200">
               {motivation}
             </p>
           </div>
         </button>
+
+        <Button variant="default" size="pill" onClick={onQuickSprint} className="shrink-0 gap-1.5">
+          <Zap aria-hidden="true" className="size-3.5" />
+          <span>3分钟智能快刷 (10题)</span>
+        </Button>
       </div>
 
-      <button
-        type="button"
-        onClick={onQuickSprint}
-        className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-[#1C1A17] px-4 py-2 text-xs font-semibold text-[#FCFAF5] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 dark:bg-amber-500 dark:text-slate-950"
-      >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/80 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        />
-        <Zap className="h-3.5 w-3.5 fill-current text-amber-400 dark:text-slate-950" />
-        <span>3分钟智能快刷 (10题)</span>
-      </button>
-    </div>
+      {/* Segmented hairline progress bar */}
+      <div aria-hidden="true" className="mt-3 flex h-1 w-full items-center gap-1">
+        {Array.from({ length: SEGMENTS }, (_, idx) => {
+          const isFilled = idx < filledSegments;
+          const isPartial = !isFilled && idx === filledSegments && pct > filledSegments * 10;
+          return (
+            <span
+              key={idx}
+              className={cn(
+                'h-full flex-1 rounded-full transition-colors duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]',
+                isFilled
+                  ? goalDone
+                    ? 'bg-emerald-500 dark:bg-emerald-400'
+                    : 'bg-zinc-900 dark:bg-zinc-100'
+                  : isPartial
+                    ? 'bg-zinc-400 dark:bg-zinc-500'
+                    : 'bg-zinc-200 dark:bg-zinc-800',
+              )}
+            />
+          );
+        })}
+      </div>
+    </Card>
   );
 };

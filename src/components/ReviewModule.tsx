@@ -1,10 +1,22 @@
+import {
+  Bookmark,
+  Brain,
+  CheckCircle2,
+  Flame,
+  Play,
+  RotateCcw,
+  Shuffle,
+  Trash2,
+} from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Brain, Flame, Play, Shuffle, Trash2 } from 'lucide-react';
+import { FOCUS_RING, enterStyle } from '../lib/motion';
+import { cn } from '../lib/utils';
 import type { BankMeta, ChapterMeta, Question, QuestionRecord, SectionNote } from '../types';
 import { shuffleArray } from '../utils/examGenerator';
 import { computeWeakSections } from '../utils/questionUtils';
 import { isDueForEbbinghaus } from '../utils/storage';
 import { PracticeView } from './PracticeView';
+import { Badge, Button, Card, EmptyState, HoldButton, SmoothTabs } from './bui';
 
 interface ReviewModuleProps {
   banks: BankMeta[];
@@ -28,37 +40,6 @@ interface ReviewModuleProps {
 
 type ReviewSubTab = 'wrong' | 'special' | 'bookmarks';
 type MultiScope = '1jikao' | 'all' | '5opts';
-
-const InkBrushEmpty: React.FC<{ message: string }> = ({ message }) => (
-  <div className="card-elevated flex flex-col items-center justify-center rounded-2xl border border-dashed border-amber-500/30 bg-[#FCFAF5]/80 px-6 py-12 text-center dark:bg-slate-900/60">
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 80 80"
-      className="mb-3 h-14 w-14 text-amber-600/75 dark:text-amber-400/75"
-    >
-      <circle
-        cx="40"
-        cy="40"
-        r="28"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        strokeDasharray="140 24"
-        opacity="0.35"
-      />
-      <path
-        d="M27 42c6-9 13-15 26-17-4 8-8 16-14 23-4 4-9 6-12 4-3-2-2-6 0-10z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-    <p className="font-serif-cn text-sm text-slate-600 dark:text-slate-300">{message}</p>
-  </div>
-);
 
 export const ReviewModule: React.FC<ReviewModuleProps> = ({
   chapters,
@@ -133,6 +114,12 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
     [questions, records],
   );
 
+  const handleClearWrongBook = () => {
+    for (const q of wrongQuestions) {
+      onRemoveFromWrongBook(q.id);
+    }
+  };
+
   if (drillSession) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
@@ -158,104 +145,141 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
     );
   }
 
-  const subTabs: { id: ReviewSubTab; label: string }[] = [
-    { id: 'wrong', label: `错题本 (${wrongQuestions.length})` },
-    { id: 'special', label: '专项突击' },
-    { id: 'bookmarks', label: `收藏夹 (${bookmarkedQuestions.length})` },
+  const subTabs = [
+    {
+      id: 'wrong',
+      title: '错题本',
+      icon: RotateCcw,
+      badge: wrongQuestions.length || undefined,
+      badgeTone: dueEbbinghaus.length > 0 ? ('danger' as const) : ('default' as const),
+    },
+    { id: 'special', title: '专项突击', icon: Flame },
+    {
+      id: 'bookmarks',
+      title: '收藏夹',
+      icon: Bookmark,
+      badge: bookmarkedQuestions.length || undefined,
+    },
   ];
-  const activeSubIdx = subTabs.findIndex((t) => t.id === subTab);
+
+  const multiScopeItems = [
+    { id: '1jikao', title: '1机考 (232题)' },
+    { id: 'all', title: '全部三套 (316题)' },
+    { id: '5opts', title: '仅五选项' },
+  ];
 
   return (
-    <div className="animate-enter mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
-      {/* Sliding Sub-tab Bar */}
-      <div className="inline-flex rounded-xl border border-amber-500/20 bg-slate-200/60 p-1 dark:bg-slate-800/80">
-        <div className="relative flex items-center">
-          <span
-            aria-hidden="true"
-            className="tab-indicator pointer-events-none absolute top-0 bottom-0 left-0 w-28 rounded-lg bg-white shadow-xs sm:w-32 dark:bg-slate-700"
-            style={{ transform: `translateX(${activeSubIdx * 100}%)` }}
-          />
-          {subTabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSubTab(item.id)}
-              className={`relative z-10 w-28 rounded-lg py-1.5 text-center text-xs font-semibold transition-colors sm:w-32 ${
-                subTab === item.id
-                  ? 'text-slate-900 dark:text-slate-100'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+    <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
+      {/* Sub-navigation SmoothTabs */}
+      <div className="bui-enter flex items-center justify-between gap-3" style={enterStyle(0)}>
+        <SmoothTabs
+          items={subTabs}
+          value={subTab}
+          onChange={(id) => setSubTab(id as ReviewSubTab)}
+          label="复习模块切换"
+        />
       </div>
 
       {subTab === 'wrong' && (
         <div className="space-y-4">
-          {/* Compact Weak Section Diagnosis & Red-List Strip */}
+          {/* Weakness Diagnosis & Red-List Card */}
           {(weakSections.length > 0 || redListQuestions.length > 0) && (
-            <div className="card-elevated flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-[#FCFAF5] px-4 py-3 dark:bg-slate-900">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-serif-cn font-bold text-slate-700 dark:text-slate-200">
-                  薄弱诊断：
-                </span>
-                {weakSections.map((ws) => (
-                  <button
-                    key={ws.sectionId}
-                    type="button"
-                    onClick={() => {
-                      const pool = questions.filter(
-                        (q) =>
-                          q.sectionId === ws.sectionId &&
-                          (records[q.id]?.inWrongBook || records[q.id]?.lastResult !== 'correct'),
-                      );
+            <Card radius="2xl" className="bui-enter p-5" style={enterStyle(1)}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                    薄弱诊断与考前红榜
+                  </h3>
+                  <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    基于答题正确率识别最需巩固的小节，点击卡片直接开始突击。
+                  </p>
+                </div>
+
+                {redListQuestions.length > 0 && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() =>
                       setDrillSession({
-                        title: `薄弱小节突击 · ${ws.sectionTitle}`,
+                        title: '考前红榜突击（错 ≥ 2 次顽固题）',
                         wrongBookMode: true,
                         source: 'wrong_book',
-                        questions:
-                          pool.length > 0
-                            ? pool
-                            : questions.filter((q) => q.sectionId === ws.sectionId),
-                      });
-                    }}
-                    className="rounded-full border border-amber-500/30 bg-amber-50/75 px-2.5 py-1 text-[11px] font-medium text-amber-950 transition hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-200"
+                        questions: [...redListQuestions],
+                      })
+                    }
+                    className="rounded-full"
                   >
-                    {ws.chapterTitle}·{ws.sectionTitle.replace(/^第[一二三]节\s+/, '')}{' '}
-                    <strong className="text-cinnabar-600 dark:text-cinnabar-400">
-                      {ws.accuracy}%
-                    </strong>
-                  </button>
-                ))}
+                    <Flame aria-hidden="true" className="size-3.5 fill-current" />
+                    <span>考前红榜突击</span>
+                    <span className="rounded-full bg-white/20 px-1.5 py-0.2 text-[10px] font-semibold tabular-nums">
+                      {redListQuestions.length}
+                    </span>
+                  </Button>
+                )}
               </div>
 
-              {redListQuestions.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDrillSession({
-                      title: '考前红榜突击（错 ≥ 2 次顽固题）',
-                      wrongBookMode: true,
-                      source: 'wrong_book',
-                      questions: [...redListQuestions],
-                    })
-                  }
-                  className="inline-flex items-center gap-1 rounded-full bg-cinnabar-500 px-3 py-1 text-[11px] font-bold text-white shadow-xs transition hover:bg-cinnabar-600"
-                >
-                  <Flame className="h-3 w-3 fill-current" />
-                  <span>考前红榜突击 ({redListQuestions.length})</span>
-                </button>
+              {weakSections.length > 0 && (
+                <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+                  {weakSections.map((ws) => (
+                    <button
+                      key={ws.sectionId}
+                      type="button"
+                      onClick={() => {
+                        const pool = questions.filter(
+                          (q) =>
+                            q.sectionId === ws.sectionId &&
+                            (records[q.id]?.inWrongBook || records[q.id]?.lastResult !== 'correct'),
+                        );
+                        setDrillSession({
+                          title: `薄弱小节突击 · ${ws.sectionTitle}`,
+                          wrongBookMode: true,
+                          source: 'wrong_book',
+                          questions:
+                            pool.length > 0
+                              ? pool
+                              : questions.filter((q) => q.sectionId === ws.sectionId),
+                        });
+                      }}
+                      className={cn(
+                        'flex flex-col justify-between rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 text-left transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100/80 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-zinc-700 dark:hover:bg-zinc-900',
+                        FOCUS_RING,
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                          {ws.chapterTitle}
+                        </span>
+                        <Badge variant={ws.accuracy < 60 ? 'danger' : 'warning'} size="sm">
+                          {ws.accuracy}%
+                        </Badge>
+                      </div>
+                      <div className="mt-1.5 truncate text-xs font-semibold text-zinc-950 dark:text-zinc-50">
+                        {ws.sectionTitle.replace(/^第[一二三]节\s+/, '')}
+                      </div>
+                      <div className="mt-1 text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                        已练 {ws.attempted} 题 · 错题 {ws.wrongCount}
+                      </div>
+                    </button>
+                  ))}
+                </div>
               )}
-            </div>
+            </Card>
           )}
 
-          <div className="card-elevated flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-[#FCFAF5] p-4 dark:bg-slate-900">
+          {/* Filter & Action Toolbar Card */}
+          <Card
+            radius="2xl"
+            className="bui-enter flex flex-wrap items-center justify-between gap-3 p-4"
+            style={enterStyle(2)}
+          >
             <select
+              aria-label="按章节筛选错题"
               value={chapterFilter}
               onChange={(e) => setChapterFilter(e.target.value)}
-              className="rounded-xl border border-amber-500/25 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className={cn(
+                'h-8 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100',
+                FOCUS_RING,
+              )}
             >
               <option value="all">全部章节</option>
               {chapters.map((ch) => (
@@ -267,8 +291,9 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
 
             <div className="flex flex-wrap items-center gap-2">
               {dueEbbinghaus.length > 0 && (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() =>
                     setDrillSession({
                       title: '艾宾浩斯到期复习',
@@ -277,15 +302,17 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
                       questions: shuffleArray(dueEbbinghaus),
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-cinnabar-500 px-4 py-2 text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:bg-cinnabar-600"
                 >
-                  <Brain className="h-3.5 w-3.5" />
-                  <span>艾宾浩斯到期复习 ({dueEbbinghaus.length})</span>
-                </button>
+                  <Brain aria-hidden="true" className="size-3.5" />
+                  <span>艾宾浩斯到期复习</span>
+                  <Badge variant="danger" size="sm">
+                    {dueEbbinghaus.length}
+                  </Badge>
+                </Button>
               )}
 
-              <button
-                type="button"
+              <Button
+                size="sm"
                 disabled={wrongQuestions.length === 0}
                 onClick={() =>
                   setDrillSession({
@@ -295,47 +322,76 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
                     questions: [...wrongQuestions],
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:bg-amber-700 disabled:opacity-40 dark:bg-amber-500 dark:text-slate-950"
               >
-                <Play className="h-3.5 w-3.5 fill-current" />
+                <Play aria-hidden="true" className="size-3.5 fill-current" />
                 <span>重刷全部错题 ({wrongQuestions.length})</span>
-              </button>
-            </div>
-          </div>
+              </Button>
 
+              <HoldButton
+                variant="danger"
+                holdDuration={1000}
+                holdingLabel="继续按住清空…"
+                completeLabel="已清空"
+                disabled={wrongQuestions.length === 0}
+                onHoldComplete={handleClearWrongBook}
+                className="h-8 min-w-32 px-3 text-xs"
+              >
+                长按清空错题
+              </HoldButton>
+            </div>
+          </Card>
+
+          {/* Wrong Questions List or EmptyState */}
           {wrongQuestions.length === 0 ? (
-            <InkBrushEmpty message="云淡风轻，暂无错题。做错的题目会自动收入此处，连续答对两次即可自动移出。" />
+            <EmptyState
+              icon={CheckCircle2}
+              title="云淡风轻，暂无错题"
+              description="做错的题目会自动收入此处，连续答对两次即可自动移出。"
+            />
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {wrongQuestions.map((q) => {
                 const rec = records[q.id]!;
+                const isRedList = rec.wrongCount >= 2;
                 return (
-                  <div
+                  <Card
                     key={q.id}
-                    className="card-elevated flex items-start justify-between gap-3 rounded-xl border bg-[#FCFAF5] p-4 transition hover:-translate-y-0.5 dark:bg-slate-900"
+                    radius="xl"
+                    className="flex items-start justify-between gap-3 p-4"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                        <Badge variant="subtle" size="sm">
                           {q.type === 'judge' ? '判断' : q.type === 'single' ? '单选' : '多选'}
-                        </span>
-                        <span>· {q.bankName}</span>
-                        <span>· 错 {rec.wrongCount} 次</span>
-                        <span className="text-emerald-700 dark:text-emerald-400">
-                          · 连对 {rec.consecutiveCorrect}/2 移出
-                        </span>
+                        </Badge>
+                        <Badge variant="outline" size="sm">
+                          {q.bankName}
+                        </Badge>
+                        <Badge variant={isRedList ? 'danger' : 'warning'} size="sm">
+                          {isRedList && (
+                            <Flame aria-hidden="true" className="size-2.5 fill-current" />
+                          )}
+                          <span>
+                            {isRedList ? '红榜 · ' : ''}错 {rec.wrongCount} 次
+                          </span>
+                        </Badge>
+                        <Badge variant="success" size="sm">
+                          连对 {rec.consecutiveCorrect}/2 移出
+                        </Badge>
                       </div>
-                      <p className="font-serif-cn text-sm font-medium text-slate-900 dark:text-slate-100">
+
+                      <p className="text-sm leading-relaxed font-medium text-zinc-950 dark:text-zinc-50">
                         {q.stem}
                       </p>
-                      <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">
-                        答案：{q.answerStr}
+                      <p className="mt-1.5 text-xs font-medium text-emerald-600 tabular-nums dark:text-emerald-400">
+                        参考答案：{q.answerStr}
                       </p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="xs"
                         onClick={() =>
                           setDrillSession({
                             title: '错题重刷',
@@ -344,20 +400,21 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
                             questions: [q],
                           })
                         }
-                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
                       >
                         重刷
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => onRemoveFromWrongBook(q.id)}
+                        aria-label="移出错题本"
                         title="移出错题本"
-                        className="rounded-lg p-1.5 text-slate-400 hover:text-rose-600"
+                        className="size-7 text-zinc-400 hover:text-rose-600 dark:text-zinc-500 dark:hover:text-rose-400"
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                        <Trash2 aria-hidden="true" className="size-3.5" />
+                      </Button>
                     </div>
-                  </div>
+                  </Card>
                 );
               })}
             </div>
@@ -367,42 +424,39 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
 
       {subTab === 'special' && (
         <div className="grid gap-5 md:grid-cols-2">
-          <div className="card-elevated flex flex-col justify-between rounded-2xl border bg-[#FCFAF5] p-6 dark:bg-slate-900">
+          <Card
+            radius="2xl"
+            className="bui-enter flex flex-col justify-between p-6"
+            style={enterStyle(1)}
+          >
             <div>
-              <h3 className="font-serif-cn text-lg font-bold text-slate-900 dark:text-slate-100">
-                多选题专项突击
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                  多选题专项突击
+                </h3>
+                <Badge variant="subtle" size="sm">
+                  {multiPool.length} 题
+                </Badge>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                 专攻机考最易失分的漏选/错选题目，支持 A-D 四选项与 A-E 五选项。
               </p>
 
-              <div className="mt-4 inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-                {(
-                  [
-                    { id: '1jikao', label: '1机考 (232题)' },
-                    { id: 'all', label: '全部三套 (316题)' },
-                    { id: '5opts', label: '仅五选项' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setMultiScope(opt.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      multiScope === opt.id
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-100'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+              <div className="mt-4">
+                <SmoothTabs
+                  items={multiScopeItems}
+                  value={multiScope}
+                  onChange={(id) => setMultiScope(id as MultiScope)}
+                  label="多选题范围"
+                  tablistClassName="flex-wrap"
+                  tabClassName="px-2.5 py-1 text-xs"
+                />
               </div>
             </div>
 
             <div className="mt-6 flex flex-wrap gap-2">
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={() =>
                   setDrillSession({
                     title: '多选题专项训练',
@@ -411,13 +465,13 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
                     questions: [...multiPool],
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
               >
-                <Play className="h-3.5 w-3.5 fill-current" />
+                <Play aria-hidden="true" className="size-3.5 fill-current" />
                 <span>顺序开刷 ({multiPool.length})</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() =>
                   setDrillSession({
                     title: '多选题随机突击',
@@ -426,27 +480,35 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
                     questions: shuffleArray(multiPool),
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
               >
-                <Shuffle className="h-3.5 w-3.5" />
+                <Shuffle aria-hidden="true" className="size-3.5" />
                 <span>随机开刷</span>
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
 
-          <div className="card-elevated flex flex-col justify-between rounded-2xl border bg-[#FCFAF5] p-6 dark:bg-slate-900">
+          <Card
+            radius="2xl"
+            className="bui-enter flex flex-col justify-between p-6"
+            style={enterStyle(2)}
+          >
             <div>
-              <h3 className="font-serif-cn text-lg font-bold text-slate-900 dark:text-slate-100">
-                概念辨析判断题 ({judgePool.length} 题)
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                  概念辨析判断题
+                </h3>
+                <Badge variant="subtle" size="sm">
+                  {judgePool.length} 题
+                </Badge>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                 来自「103·期末综合库」，快速排除易混概念干扰（快捷键 1 对 / 2 错）。
               </p>
             </div>
 
             <div className="mt-6 flex flex-wrap gap-2">
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={() =>
                   setDrillSession({
                     title: '判断题专项训练',
@@ -455,13 +517,13 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
                     questions: [...judgePool],
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
               >
-                <Play className="h-3.5 w-3.5 fill-current" />
+                <Play aria-hidden="true" className="size-3.5 fill-current" />
                 <span>顺序开刷 ({judgePool.length})</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() =>
                   setDrillSession({
                     title: '判断题随机快刷',
@@ -470,24 +532,33 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
                     questions: shuffleArray(judgePool),
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
               >
-                <Shuffle className="h-3.5 w-3.5" />
+                <Shuffle aria-hidden="true" className="size-3.5" />
                 <span>随机开刷</span>
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
       {subTab === 'bookmarks' && (
         <div className="space-y-3">
-          <div className="card-elevated flex items-center justify-between rounded-2xl border bg-[#FCFAF5] p-4 dark:bg-slate-900">
-            <span className="font-serif-cn text-sm font-bold">
-              收藏题目 ({bookmarkedQuestions.length})
-            </span>
-            <button
-              type="button"
+          <Card
+            radius="2xl"
+            className="bui-enter flex items-center justify-between gap-3 p-4"
+            style={enterStyle(1)}
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                收藏题目
+              </span>
+              <Badge variant="subtle" size="sm">
+                {bookmarkedQuestions.length}
+              </Badge>
+            </div>
+
+            <Button
+              size="sm"
               disabled={bookmarkedQuestions.length === 0}
               onClick={() =>
                 setDrillSession({
@@ -497,38 +568,49 @@ export const ReviewModule: React.FC<ReviewModuleProps> = ({
                   questions: [...bookmarkedQuestions],
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-40 dark:bg-amber-500 dark:text-slate-950"
             >
-              <Play className="h-3.5 w-3.5 fill-current" />
+              <Play aria-hidden="true" className="size-3.5 fill-current" />
               <span>刷收藏题</span>
-            </button>
-          </div>
+            </Button>
+          </Card>
 
           {bookmarkedQuestions.length === 0 ? (
-            <InkBrushEmpty message="尚未收藏题目，刷题时点击右上角书签或按 S 键即可收录。" />
+            <EmptyState
+              icon={Bookmark}
+              title="尚未收藏题目"
+              description="刷题时点击右上角书签或按 S 键即可收录到此处。"
+            />
           ) : (
-            bookmarkedQuestions.map((q) => (
-              <div
-                key={q.id}
-                className="card-elevated flex items-start justify-between gap-3 rounded-xl border bg-[#FCFAF5] p-4 dark:bg-slate-900"
-              >
-                <div>
-                  <p className="font-serif-cn text-sm font-medium text-slate-900 dark:text-slate-100">
-                    {q.stem}
-                  </p>
-                  <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">
-                    答案：{q.answerStr} · {q.bankName}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onToggleBookmark(q.id)}
-                  className="text-xs text-slate-400 hover:text-rose-600"
-                >
-                  取消收藏
-                </button>
-              </div>
-            ))
+            <div className="space-y-2.5">
+              {bookmarkedQuestions.map((q) => (
+                <Card key={q.id} radius="xl" className="flex items-start justify-between gap-3 p-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                      <Badge variant="subtle" size="sm">
+                        {q.type === 'judge' ? '判断' : q.type === 'single' ? '单选' : '多选'}
+                      </Badge>
+                      <Badge variant="outline" size="sm">
+                        {q.bankName}
+                      </Badge>
+                    </div>
+                    <p className="text-sm leading-relaxed font-medium text-zinc-950 dark:text-zinc-50">
+                      {q.stem}
+                    </p>
+                    <p className="mt-1.5 text-xs font-medium text-emerald-600 tabular-nums dark:text-emerald-400">
+                      参考答案：{q.answerStr}
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => onToggleBookmark(q.id)}
+                    className="shrink-0 text-zinc-500 hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400"
+                  >
+                    取消收藏
+                  </Button>
+                </Card>
+              ))}
+            </div>
           )}
         </div>
       )}

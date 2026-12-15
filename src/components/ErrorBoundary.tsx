@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { AlertTriangle, Download, RefreshCw } from 'lucide-react';
 import {
   STORAGE_KEYS,
   buildBackupPayload,
@@ -7,6 +8,7 @@ import {
   loadExamHistory,
   loadRecords,
 } from '../utils/storage';
+import { Button, Card, HoldButton } from './bui';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -15,14 +17,12 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
-  confirmReset: boolean;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = {
     hasError: false,
     errorMessage: '',
-    confirmReset: false,
   };
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
@@ -73,66 +73,54 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4EEE2] px-4 py-10 text-[#1C1A17] dark:bg-[#12100E] dark:text-[#ECE6DC]">
-        <div className="card-elevated w-full max-w-lg rounded-2xl border border-amber-500/25 bg-[#FCFAF5] p-7 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="seal h-10 w-10 flex-col text-[11px] leading-[1.08]">
-              <span>修</span>
-              <span>复</span>
+      <div className="flex min-h-screen items-center justify-center bg-white px-4 py-10 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
+        <Card radius="3xl" className="w-full max-w-lg p-6 sm:p-7">
+          <div className="mb-5 flex items-center gap-3.5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-400">
+              <AlertTriangle aria-hidden="true" className="size-5" />
             </span>
-            <div>
-              <h1 className="font-serif-cn text-lg font-bold">页面渲染遇到意外中断</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="min-w-0">
+              <h1 className="text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                页面渲染遇到意外中断
+              </h1>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                 你的本地刷题记录仍然安全，可先导出存档再恢复。
               </p>
             </div>
           </div>
 
-          <details className="mb-5 rounded-xl border border-amber-500/20 bg-slate-100/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/60">
-            <summary className="cursor-pointer font-medium text-slate-700 dark:text-slate-300">
+          <details className="mb-5 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <summary className="cursor-pointer font-medium text-zinc-700 outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-300">
               查看错误详情
             </summary>
-            <pre className="mt-2 overflow-x-auto font-mono text-[11px] whitespace-pre-wrap text-rose-700 dark:text-rose-300">
+            <pre className="bui-mono mt-2 overflow-x-auto text-[11px] whitespace-pre-wrap text-rose-600 dark:text-rose-400">
               {this.state.errorMessage}
             </pre>
           </details>
 
-          <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="rounded-xl bg-[#1C1A17] px-4 py-2 text-xs font-semibold text-[#FCFAF5] hover:opacity-90 dark:bg-amber-500 dark:text-slate-950"
-            >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button size="sm" onClick={() => window.location.reload()}>
+              <RefreshCw aria-hidden="true" className="size-3.5" />
               立即重新加载
-            </button>
+            </Button>
 
-            <button
-              type="button"
-              onClick={this.handleEmergencyExport}
-              className="rounded-xl border border-amber-500/40 bg-amber-50/80 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-200"
+            <Button variant="outline" size="sm" onClick={this.handleEmergencyExport}>
+              <Download aria-hidden="true" className="size-3.5" />
+              紧急导出学习存档
+            </Button>
+
+            <HoldButton
+              variant="danger"
+              holdDuration={1100}
+              holdingLabel="继续按住清空…"
+              completeLabel="正在重启"
+              onHoldComplete={this.handleResetAndReload}
+              className="h-8 min-w-0 px-3 text-xs"
             >
-              紧急导出本地学习存档
-            </button>
-
-            {!this.state.confirmReset ? (
-              <button
-                type="button"
-                onClick={() => this.setState({ confirmReset: true })}
-                className="rounded-xl border border-rose-300 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10"
-              >
-                清空损坏缓存并重启
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={this.handleResetAndReload}
-                className="rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-              >
-                确认清空并刷新
-              </button>
-            )}
+              长按清空缓存并重启
+            </HoldButton>
           </div>
-        </div>
+        </Card>
       </div>
     );
   }

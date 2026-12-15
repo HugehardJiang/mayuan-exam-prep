@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#F4EEE2" />
+    <meta name="theme-color" content="#FFFFFF" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -15,20 +15,23 @@
           var t = localStorage.getItem('mayuan_prep_v1_theme');
           if (t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
             var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', '#12100E');
+            if (meta) meta.setAttribute('content', '#09090B');
+          } else {
+            document.documentElement.style.colorScheme = 'light';
           }
         } catch (e) {}
       })();
     </script>
   </head>
   <body
-    style="background:#F4EEE2"
-    class="antialiased selection:bg-amber-200/70 selection:text-stone-900 dark:selection:bg-amber-500/30 dark:selection:text-amber-100"
+    style="background:#FFFFFF"
+    class="bg-white text-zinc-950 antialiased selection:bg-zinc-900 selection:text-white dark:bg-zinc-950 dark:text-zinc-50 dark:selection:bg-zinc-100 dark:selection:text-zinc-950"
   >
     <script>
       if (document.documentElement.classList.contains('dark')) {
-        document.body.style.background = '#12100E';
+        document.body.style.background = '#09090B';
       }
     </script>
     <div id="root"></div>

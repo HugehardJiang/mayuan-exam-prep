@@ -1,5 +1,7 @@
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import bundledQuestionsRaw from './data/questions.json';
+import { EASE_OUT } from './lib/motion';
 import type {
   ActiveTab,
   BackupPayload,
@@ -50,6 +52,7 @@ import {
   toggleBookmarkRecord,
 } from './utils/storage';
 import { BackupModal } from './components/BackupModal';
+import { StatusPill } from './components/bui';
 import { ConfettiBurst } from './components/ConfettiBurst';
 import { Header } from './components/Header';
 import { MockExamModule } from './components/MockExamModule';
@@ -151,8 +154,14 @@ export default function App() {
     const root = document.documentElement;
     if (theme === 'dark') {
       root.classList.add('dark');
+      root.style.colorScheme = 'dark';
     } else {
       root.classList.remove('dark');
+      root.style.colorScheme = 'light';
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#09090B' : '#FFFFFF');
     }
     saveTheme(theme);
   }, [theme]);
@@ -200,8 +209,8 @@ export default function App() {
       lastStorageWarnRef.current = now;
       notify(
         reason === 'quota'
-          ? '⚠️ 浏览器本地存储空间已满，本次进度未保存，建议立即导出 JSON 备份'
-          : '⚠️ 浏览器限制写入本地存储（如无痕模式），建议随时导出 JSON 备份',
+          ? '浏览器本地存储空间已满，本次进度未保存，建议立即导出 JSON 备份'
+          : '浏览器限制写入本地存储（如无痕模式），建议随时导出 JSON 备份',
       );
     });
   }, [notify]);
@@ -354,7 +363,7 @@ export default function App() {
       if (daily.justReachedDailyGoal) {
         triggerCelebrate();
         playMilestoneSound(soundEnabled);
-        notify(`🎉 今日目标达成！已连续学习 ${daily.nextStats.streakDays} 天`);
+        notify(`今日目标达成，已连续学习 ${daily.nextStats.streakDays} 天`);
       }
 
       return {
@@ -468,172 +477,169 @@ export default function App() {
   }, [records, nowTs]);
 
   return (
-    <div className="relative min-h-screen text-slate-900 transition-colors dark:text-slate-100">
-      {/* Ambient Ink Background Layer */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <MotionConfig reducedMotion="user">
+      <div className="relative min-h-screen bg-white text-zinc-950 transition-colors duration-150 dark:bg-zinc-950 dark:text-zinc-50">
+        {showSplash && (
+          <SplashScreen
+            daysLeft={daysLeft}
+            streakDays={dailyStats.streakDays}
+            onFinish={() => setShowSplash(false)}
+          />
+        )}
+
         <div
-          className="ink-drift absolute -top-32 -left-24 h-[460px] w-[460px] rounded-full opacity-[0.07] dark:opacity-[0.09]"
-          style={{
-            background: 'radial-gradient(circle, #B8862B 0%, transparent 70%)',
-          }}
-        />
-        <div
-          className="ink-drift absolute -right-28 bottom-10 h-[520px] w-[520px] rounded-full opacity-[0.05] dark:opacity-[0.07]"
-          style={{
-            background: 'radial-gradient(circle, #B83A2E 0%, transparent 70%)',
-            animationDelay: '-16s',
-          }}
-        />
-      </div>
+          className={`transition-opacity duration-300 ${showSplash ? 'opacity-95' : 'opacity-100'}`}
+        >
+          <Header
+            activeTab={activeTab}
+            onTabChange={(tab) => {
+              setSearchDrill(null);
+              setActiveTab(tab);
+            }}
+            theme={theme}
+            onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            examDate={examDate}
+            onChangeExamDate={(d) => {
+              setExamDate(d);
+              saveExamDate(d);
+            }}
+            wrongBookCount={wrongBookCount}
+            dueReviewCount={dueReviewCount}
+            onOpenSearchModal={() => setSearchModalOpen(true)}
+            onOpenBackupModal={() => setBackupModalOpen(true)}
+          />
 
-      {showSplash && (
-        <SplashScreen
-          daysLeft={daysLeft}
-          streakDays={dailyStats.streakDays}
-          onFinish={() => setShowSplash(false)}
-        />
-      )}
-
-      <div
-        className={`transition-opacity duration-500 ${showSplash ? 'opacity-95' : 'opacity-100'}`}
-      >
-        <Header
-          activeTab={activeTab}
-          onTabChange={(tab) => {
-            setSearchDrill(null);
-            setActiveTab(tab);
-          }}
-          theme={theme}
-          onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-          soundEnabled={soundEnabled}
-          onToggleSound={handleToggleSound}
-          examDate={examDate}
-          onChangeExamDate={(d) => {
-            setExamDate(d);
-            saveExamDate(d);
-          }}
-          wrongBookCount={wrongBookCount}
-          dueReviewCount={dueReviewCount}
-          onOpenSearchModal={() => setSearchModalOpen(true)}
-          onOpenBackupModal={() => setBackupModalOpen(true)}
-        />
-
-        <main className="pb-12">
-          {searchDrill ? (
-            <div className="animate-page-in mx-auto max-w-3xl px-4 py-6 sm:px-6">
-              <PracticeView
-                title={searchDrill.title}
-                questions={searchDrill.questions}
-                records={records}
-                notesMap={mergedNotes}
-                source="practice"
-                soundEnabled={soundEnabled}
-                autoAdvance={autoAdvance}
-                onToggleAutoAdvance={handleToggleAutoAdvance}
-                onCelebrate={triggerCelebrate}
-                onRecordAnswer={handleRecordAnswer}
-                onToggleBookmark={handleToggleBookmark}
-                exitLabel="结束搜题专练"
-                onExit={() => setSearchDrill(null)}
-              />
-            </div>
-          ) : (
-            <div key={activeTab} className="animate-page-in">
-              {activeTab === 'study' && (
-                <StudyModule
-                  chapters={questionBank.chapters}
-                  banks={questionBank.banks}
-                  activeBank={activeBank}
-                  onChangeBank={handleChangeBank}
-                  dedupeEnabled={dedupeEnabled}
-                  onToggleDedupe={handleToggleDedupe}
-                  rawAllCount={questionBank.questions.length}
-                  dedupedAllCount={dedupedAllQuestions.length}
-                  questions={studyQuestions}
-                  allQuestions={dedupedAllQuestions}
-                  notesMap={mergedNotes}
+          <main className="pb-12">
+            {searchDrill ? (
+              <div className="animate-page-in mx-auto max-w-3xl px-4 py-6 sm:px-6">
+                <PracticeView
+                  title={searchDrill.title}
+                  questions={searchDrill.questions}
                   records={records}
-                  dailyStats={dailyStats}
-                  masteredPoints={masteredPoints}
-                  soundEnabled={soundEnabled}
-                  autoAdvance={autoAdvance}
-                  onToggleAutoAdvance={handleToggleAutoAdvance}
-                  sectionCursors={sectionCursors}
-                  onUpdateSectionCursor={handleUpdateSectionCursor}
-                  onCycleDailyGoal={handleCycleDailyGoal}
-                  onToggleMasteredPoint={handleToggleMasteredPoint}
-                  onCelebrate={triggerCelebrate}
-                  selectedSectionId={selectedSectionId}
-                  onSelectSection={handleSelectSection}
-                  onRecordAnswer={handleRecordAnswer}
-                  onToggleBookmark={handleToggleBookmark}
-                />
-              )}
-
-              {activeTab === 'mock' && (
-                <MockExamModule
-                  chapters={questionBank.chapters}
-                  questions={questionBank.questions}
-                  examHistory={examHistory}
-                  soundEnabled={soundEnabled}
-                  onCelebrate={triggerCelebrate}
-                  onFinishExam={handleFinishExam}
-                />
-              )}
-
-              {activeTab === 'review' && (
-                <ReviewModule
-                  banks={questionBank.banks}
-                  chapters={questionBank.chapters}
-                  questions={questionBank.questions}
                   notesMap={mergedNotes}
-                  records={records}
+                  source="practice"
                   soundEnabled={soundEnabled}
                   autoAdvance={autoAdvance}
                   onToggleAutoAdvance={handleToggleAutoAdvance}
                   onCelebrate={triggerCelebrate}
                   onRecordAnswer={handleRecordAnswer}
                   onToggleBookmark={handleToggleBookmark}
-                  onRemoveFromWrongBook={handleRemoveFromWrongBook}
+                  exitLabel="结束搜题专练"
+                  onExit={() => setSearchDrill(null)}
                 />
-              )}
-            </div>
-          )}
-        </main>
-      </div>
+              </div>
+            ) : (
+              <div key={activeTab} className="animate-page-in">
+                {activeTab === 'study' && (
+                  <StudyModule
+                    chapters={questionBank.chapters}
+                    banks={questionBank.banks}
+                    activeBank={activeBank}
+                    onChangeBank={handleChangeBank}
+                    dedupeEnabled={dedupeEnabled}
+                    onToggleDedupe={handleToggleDedupe}
+                    rawAllCount={questionBank.questions.length}
+                    dedupedAllCount={dedupedAllQuestions.length}
+                    questions={studyQuestions}
+                    allQuestions={dedupedAllQuestions}
+                    notesMap={mergedNotes}
+                    records={records}
+                    dailyStats={dailyStats}
+                    masteredPoints={masteredPoints}
+                    soundEnabled={soundEnabled}
+                    autoAdvance={autoAdvance}
+                    onToggleAutoAdvance={handleToggleAutoAdvance}
+                    sectionCursors={sectionCursors}
+                    onUpdateSectionCursor={handleUpdateSectionCursor}
+                    onCycleDailyGoal={handleCycleDailyGoal}
+                    onToggleMasteredPoint={handleToggleMasteredPoint}
+                    onCelebrate={triggerCelebrate}
+                    selectedSectionId={selectedSectionId}
+                    onSelectSection={handleSelectSection}
+                    onRecordAnswer={handleRecordAnswer}
+                    onToggleBookmark={handleToggleBookmark}
+                  />
+                )}
 
-      <SearchModal
-        open={searchModalOpen}
-        questions={dedupedAllQuestions}
-        onClose={() => setSearchModalOpen(false)}
-        onStartDrill={(title, qs) => setSearchDrill({ title, questions: qs })}
-      />
+                {activeTab === 'mock' && (
+                  <MockExamModule
+                    chapters={questionBank.chapters}
+                    questions={questionBank.questions}
+                    examHistory={examHistory}
+                    soundEnabled={soundEnabled}
+                    onCelebrate={triggerCelebrate}
+                    onFinishExam={handleFinishExam}
+                  />
+                )}
 
-      <BackupModal
-        open={backupModalOpen}
-        initialSectionId={null}
-        chapters={questionBank.chapters}
-        notesMap={mergedNotes}
-        customNotesMap={customNotes}
-        records={records}
-        examHistory={examHistory}
-        examDate={examDate}
-        onClose={() => setBackupModalOpen(false)}
-        onRestoreBackup={handleRestoreBackup}
-        onSaveCustomSectionNote={handleSaveCustomSectionNote}
-        onImportNotesJson={handleImportNotesJson}
-        onResetCustomNotes={handleResetCustomNotes}
-        onResetAllProgress={handleResetAllProgress}
-        onNotify={notify}
-      />
-
-      <ConfettiBurst trigger={confettiTrigger} />
-
-      {toast && (
-        <div className="animate-enter fixed right-5 bottom-5 z-50 rounded-xl border border-amber-500/30 bg-slate-900 px-4 py-2.5 text-xs font-medium text-slate-50 shadow-lg dark:bg-slate-100 dark:text-slate-900">
-          {toast}
+                {activeTab === 'review' && (
+                  <ReviewModule
+                    banks={questionBank.banks}
+                    chapters={questionBank.chapters}
+                    questions={questionBank.questions}
+                    notesMap={mergedNotes}
+                    records={records}
+                    soundEnabled={soundEnabled}
+                    autoAdvance={autoAdvance}
+                    onToggleAutoAdvance={handleToggleAutoAdvance}
+                    onCelebrate={triggerCelebrate}
+                    onRecordAnswer={handleRecordAnswer}
+                    onToggleBookmark={handleToggleBookmark}
+                    onRemoveFromWrongBook={handleRemoveFromWrongBook}
+                  />
+                )}
+              </div>
+            )}
+          </main>
         </div>
-      )}
-    </div>
+
+        <SearchModal
+          open={searchModalOpen}
+          questions={dedupedAllQuestions}
+          onClose={() => setSearchModalOpen(false)}
+          onStartDrill={(title, qs) => setSearchDrill({ title, questions: qs })}
+        />
+
+        <BackupModal
+          open={backupModalOpen}
+          initialSectionId={null}
+          chapters={questionBank.chapters}
+          notesMap={mergedNotes}
+          customNotesMap={customNotes}
+          records={records}
+          examHistory={examHistory}
+          examDate={examDate}
+          onClose={() => setBackupModalOpen(false)}
+          onRestoreBackup={handleRestoreBackup}
+          onSaveCustomSectionNote={handleSaveCustomSectionNote}
+          onImportNotesJson={handleImportNotesJson}
+          onResetCustomNotes={handleResetCustomNotes}
+          onResetAllProgress={handleResetAllProgress}
+          onNotify={notify}
+        />
+
+        <ConfettiBurst trigger={confettiTrigger} />
+
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: 6, filter: 'blur(4px)' }}
+              transition={{ duration: 0.2, ease: EASE_OUT }}
+              className="fixed right-5 bottom-5 z-50"
+            >
+              <StatusPill tone="inverted" dot className="px-3.5 py-2 shadow-lg">
+                {toast}
+              </StatusPill>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }

@@ -1,8 +1,19 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Search, X } from 'lucide-react';
-import { useFocusTrap } from '../hooks/useFocusTrap';
-import type { Question } from '../types';
+import { CornerDownLeft, Play, Search, X } from 'lucide-react';
+import React, {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { FOCUS_RING } from '../lib/motion';
+import { cn } from '../lib/utils';
+import type { Question, QuestionType } from '../types';
 import { searchQuestions } from '../utils/questionUtils';
+import { Badge, Button, Dialog, EmptyState } from './bui';
 
 interface SearchModalProps {
   open: boolean;
@@ -11,140 +22,429 @@ interface SearchModalProps {
   onStartDrill: (title: string, questions: Question[]) => void;
 }
 
-const SearchModalInner: React.FC<Omit<SearchModalProps, 'open'>> = ({
+type TypeFilter = 'all' | QuestionType;
+
+const TYPE_FILTERS: { id: TypeFilter; label: string }[] = [
+  { id: 'all', label: '全部' },
+  { id: 'single', label: '单选' },
+  { id: 'multiple', label: '多选' },
+  { id: 'judge', label: '判断' },
+];
+
+const HOT_KEYWORDS = ['剩余价值', '物质统一性', '真理', '垄断', '社会主义', '按需分配'];
+
+function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="bui-mono inline-flex h-5 min-w-5 items-center justify-center rounded border border-zinc-200 bg-zinc-50 px-1 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+      {children}
+    </kbd>
+  );
+}
+
+function HighlightedStem({ text, terms }: { text: string; terms: string[] }) {
+  if (terms.length === 0) return <>{text}</>;
+
+  const lower = text.toLowerCase();
+  const mask = new Array<boolean>(text.length).fill(false);
+
+  for (const term of terms) {
+    if (!term) continue;
+    let from = 0;
+    while (from < lower.length) {
+      const idx = lower.indexOf(term, from);
+      if (idx < 0) break;
+      for (let k = idx; k < idx + term.length; k += 1) {
+        mask[k] = true;
+      }
+      from = idx + term.length;
+    }
+  }
+
+  const segments: { start: number; text: string; hit: boolean }[] = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const hit = mask[i];
+    const prev = segments[segments.length - 1];
+    if (prev && prev.hit === hit) {
+      prev.text += text[i];
+    } else {
+      segments.push({ start: i, text: text[i] ?? '', hit });
+    }
+  }
+
+  return (
+    <>
+      {segments.map((seg) =>
+        seg.hit ? (
+          <mark
+            key={seg.start}
+            className="rounded-xs bg-zinc-200/85 px-0.5 font-semibold text-zinc-950 dark:bg-zinc-700/80 dark:text-white"
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <span key={seg.start}>{seg.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+const SearchModalContent: React.FC<Omit<SearchModalProps, 'open'>> = ({
   questions,
   onClose,
   onStartDrill,
 }) => {
-  const [keyword, setKeyword] = useState('');
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const uid = useId();
+  const inputId = `${uid}-input`;
+  const listboxId = `${uid}-listbox`;
+  const optionId = (index: number) => `${uid}-option-${index}`;
 
-  useFocusTrap(true, dialogRef, onClose);
+  const [keyword, setKeyword] = useState('');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const id = window.setTimeout(() => inputRef.current?.focus(), 30);
     return () => window.clearTimeout(id);
   }, []);
 
-  const matches = useMemo(() => searchQuestions(questions, keyword, 60), [questions, keyword]);
+  const terms = useMemo(() => keyword.trim().toLowerCase().split(/\s+/).filter(Boolean), [keyword]);
+
+  const allMatches = useMemo(() => searchQuestions(questions, keyword, 180), [questions, keyword]);
+
+  const typeCounts = useMemo(() => {
+    const counts: Record<TypeFilter, number> = {
+      all: allMatches.length,
+      single: 0,
+      multiple: 0,
+      judge: 0,
+    };
+    for (const q of allMatches) {
+      counts[q.type] += 1;
+    }
+    return counts;
+  }, [allMatches]);
+
+  const matches = useMemo(() => {
+    const filtered =
+      typeFilter === 'all' ? allMatches : allMatches.filter((q) => q.type === typeFilter);
+    return filtered.slice(0, 60);
+  }, [allMatches, typeFilter]);
+
+  const highlighted = matches.length > 0 ? Math.min(activeIndex, matches.length - 1) : -1;
+  const activeQuestion = highlighted >= 0 ? matches[highlighted] : undefined;
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || highlighted < 0) return;
+    const row = document.getElementById(optionId(highlighted));
+    if (!row) return;
+    const top = row.offsetTop;
+    const bottom = top + row.offsetHeight;
+    if (top < list.scrollTop + 6) {
+      list.scrollTop = Math.max(0, top - 8);
+    } else if (bottom > list.scrollTop + list.clientHeight - 6) {
+      list.scrollTop = bottom - list.clientHeight + 8;
+    }
+  });
+
+  const handleOpenQuestion = (q: Question) => {
+    onStartDrill(`搜题定位：「${keyword.trim()}」`, [q]);
+    onClose();
+  };
+
+  const handleOpenAllMatches = () => {
+    if (matches.length === 0) return;
+    onStartDrill(`关键词专练：「${keyword.trim()}」`, matches);
+    onClose();
+  };
+
+  const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      if (matches.length === 0) return;
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % matches.length);
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      if (matches.length === 0) return;
+      e.preventDefault();
+      setActiveIndex((prev) => (prev - 1 + matches.length) % matches.length);
+      return;
+    }
+    if (e.key === 'Home') {
+      if (matches.length === 0) return;
+      e.preventDefault();
+      setActiveIndex(0);
+      return;
+    }
+    if (e.key === 'End') {
+      if (matches.length === 0) return;
+      e.preventDefault();
+      setActiveIndex(matches.length - 1);
+      return;
+    }
+    if (e.key === 'Enter') {
+      if ((e.metaKey || e.ctrlKey) && matches.length > 0) {
+        e.preventDefault();
+        handleOpenAllMatches();
+        return;
+      }
+      if (activeQuestion) {
+        e.preventDefault();
+        handleOpenQuestion(activeQuestion);
+      }
+      return;
+    }
+    if (e.key === 'Escape' && keyword) {
+      e.preventDefault();
+      e.stopPropagation();
+      setKeyword('');
+      setActiveIndex(0);
+    }
+  };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-16 backdrop-blur-xs sm:pt-24"
-      onClick={onClose}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="全局搜题"
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        className="card-elevated animate-enter flex max-h-[75vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-[#FCFAF5] shadow-2xl outline-none dark:border-slate-700 dark:bg-slate-900"
-      >
-        {/* Search Input */}
-        <div className="flex items-center gap-3 px-4 py-3.5">
-          <Search className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="输入概念关键词全局搜题（如：剩余价值、实践、群众路线）..."
-            className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100"
-          />
-          {keyword && (
-            <button
-              type="button"
-              onClick={() => setKeyword('')}
-              className="rounded p-1 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-            >
-              清空
-            </button>
-          )}
+    <div className="flex max-h-[78vh] flex-col">
+      {/* Command Bar Input */}
+      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-zinc-200 px-4 dark:border-zinc-800">
+        <Search aria-hidden="true" className="size-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
+        <label className="sr-only" htmlFor={inputId}>
+          全局搜题
+        </label>
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls={listboxId}
+          aria-expanded={true}
+          aria-activedescendant={highlighted >= 0 ? optionId(highlighted) : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          value={keyword}
+          onChange={(e) => {
+            setKeyword(e.target.value);
+            setActiveIndex(0);
+          }}
+          onKeyDown={handleInputKeyDown}
+          placeholder="输入概念关键词全局搜题（如：剩余价值、实践、群众路线）..."
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-zinc-950 outline-none placeholder:text-zinc-400 dark:text-zinc-50 dark:placeholder:text-zinc-500"
+        />
+
+        {keyword && (
           <button
             type="button"
-            onClick={onClose}
-            aria-label="关闭搜索弹窗"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            onClick={() => {
+              setKeyword('');
+              setActiveIndex(0);
+              inputRef.current?.focus();
+            }}
+            className={cn(
+              'inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-600 transition-colors duration-150 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50',
+              FOCUS_RING,
+            )}
           >
-            <X className="h-4 w-4" />
+            <span>清空</span>
           </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="关闭搜索弹窗"
+          className={cn(
+            'flex size-7 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors duration-150 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-500 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
+            FOCUS_RING,
+          )}
+        >
+          <X aria-hidden="true" className="size-4" />
+        </button>
+      </div>
+
+      {/* Type Filter Badges & Batch Action */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/60 px-4 py-2 dark:border-zinc-800 dark:bg-zinc-900/40">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="按题型筛选">
+          {TYPE_FILTERS.map((f) => {
+            const active = typeFilter === f.id;
+            const count = typeCounts[f.id];
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setTypeFilter(f.id);
+                  setActiveIndex(0);
+                  inputRef.current?.focus();
+                }}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium tabular-nums transition-colors duration-150 ease-out',
+                  FOCUS_RING,
+                  active
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                    : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100',
+                )}
+              >
+                <span>{f.label}</span>
+                {keyword.trim() && (
+                  <span
+                    className={cn(
+                      'text-[10px]',
+                      active ? 'text-white/75 dark:text-zinc-950/70' : 'text-zinc-400',
+                    )}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="hairline-gold" />
+        {keyword.trim() && matches.length > 0 && (
+          <Button size="xs" onClick={handleOpenAllMatches}>
+            <Play aria-hidden="true" className="size-3 fill-current" />
+            <span>集中刷这 {matches.length} 题</span>
+          </Button>
+        )}
+      </div>
 
-        {/* Results */}
-        <div className="flex-1 overflow-y-auto p-3">
-          {!keyword.trim() ? (
-            <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-              支持多关键词空格组合搜索，检索范围涵盖三套题库共 {questions.length} 题。
-              <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                {['剩余价值', '物质统一性', '真理', '垄断', '社会主义', '按需分配'].map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => setKeyword(tag)}
-                    className="rounded-full border border-amber-500/25 bg-amber-50/70 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-200"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : matches.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-              未找到包含「{keyword}」的题目，试试更换关键词。
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between px-2 py-1 text-xs text-slate-500 dark:text-slate-400">
-                <span>
-                  找到 <strong>{matches.length}</strong> 道匹配题目
-                  {matches.length === 60 ? '（最多展示前 60 题）' : ''}
-                </span>
+      {/* Results List */}
+      <div
+        ref={listRef}
+        id={listboxId}
+        role="listbox"
+        aria-label="搜题结果"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+      >
+        {!keyword.trim() ? (
+          <div className="px-4 py-10 text-center">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              支持多关键词空格组合搜索，检索范围涵盖三套题库共{' '}
+              <span className="font-semibold text-zinc-950 tabular-nums dark:text-zinc-50">
+                {questions.length}
+              </span>{' '}
+              题。
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+              {HOT_KEYWORDS.map((tag) => (
                 <button
+                  key={tag}
                   type="button"
                   onClick={() => {
-                    onStartDrill(`关键词专练：「${keyword.trim()}」`, matches);
-                    onClose();
+                    setKeyword(tag);
+                    setActiveIndex(0);
+                    inputRef.current?.focus();
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
+                  className={cn(
+                    'rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700 transition-colors duration-150 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50',
+                    FOCUS_RING,
+                  )}
                 >
-                  <Play className="h-3 w-3 fill-current" />
-                  <span>集中刷这 {matches.length} 题</span>
-                </button>
-              </div>
-
-              {matches.map((q) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => {
-                    onStartDrill(`搜题定位：「${keyword.trim()}」`, [q]);
-                    onClose();
-                  }}
-                  className="w-full rounded-xl border border-slate-200/80 bg-white/85 p-3 text-left transition hover:border-amber-400 hover:bg-amber-50/40 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:border-amber-500/50"
-                >
-                  <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="rounded bg-amber-100/80 px-1.5 py-0.2 font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
-                      {q.type === 'judge' ? '判断' : q.type === 'single' ? '单选' : '多选'}
-                    </span>
-                    <span>{q.mergedBankNames ? q.mergedBankNames.join(' · ') : q.bankName}</span>
-                    <span>· {q.chapterTitle}</span>
-                    <span className="ml-auto font-semibold text-emerald-700 dark:text-emerald-400">
-                      答案 {q.answerStr}
-                    </span>
-                  </div>
-                  <p className="font-serif-cn text-sm leading-relaxed text-slate-900 dark:text-slate-100">
-                    {q.stem}
-                  </p>
+                  {tag}
                 </button>
               ))}
             </div>
+          </div>
+        ) : matches.length === 0 ? (
+          <div className="p-2">
+            <EmptyState
+              icon={Search}
+              title={`未找到包含「${keyword.trim()}」的题目`}
+              description="尝试缩短关键词、切换题型筛选，或用空格分隔多个核心词。"
+              className="border-none py-8"
+            />
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {allMatches.length >= 60 && matches.length === 60 && (
+              <div className="px-2.5 py-1 text-[11px] text-zinc-400 tabular-nums dark:text-zinc-500">
+                最多展示前 60 条匹配结果
+              </div>
+            )}
+
+            {matches.map((q, idx) => {
+              const isSelected = idx === highlighted;
+              return (
+                <div
+                  key={q.id}
+                  id={optionId(idx)}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleOpenQuestion(q)}
+                  onPointerMove={(e) => {
+                    if (e.pointerType === 'mouse' && idx !== highlighted) {
+                      setActiveIndex(idx);
+                    }
+                  }}
+                  className={cn(
+                    'group cursor-pointer rounded-xl px-3 py-2.5 transition-colors duration-150 ease-out',
+                    isSelected
+                      ? 'bg-zinc-100 dark:bg-zinc-800/80'
+                      : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60',
+                  )}
+                >
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <Badge variant={isSelected ? 'default' : 'subtle'} size="sm">
+                      {q.type === 'judge' ? '判断' : q.type === 'single' ? '单选' : '多选'}
+                    </Badge>
+                    <span className="truncate">
+                      {q.mergedBankNames ? q.mergedBankNames.join(' · ') : q.bankName}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate">{q.chapterTitle}</span>
+
+                    <div className="ml-auto flex items-center gap-2">
+                      <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                        答案 {q.answerStr}
+                      </span>
+                      {isSelected && (
+                        <CornerDownLeft
+                          aria-hidden="true"
+                          className="size-3.5 text-zinc-500 dark:text-zinc-400"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="text-sm leading-relaxed text-zinc-900 dark:text-zinc-100">
+                    <HighlightedStem text={q.stem} terms={terms} />
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Footer Keyboard Hints */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-zinc-200 px-4 py-2.5 text-[11px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+        <span className="flex items-center gap-1.5">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd>
+          <span className="mr-1.5">导航</span>
+          <Kbd>↵</Kbd>
+          <span>定位刷题</span>
+          {matches.length > 1 && (
+            <span className="hidden items-center gap-1 sm:inline-flex">
+              <span aria-hidden="true" className="mx-1">
+                ·
+              </span>
+              <Kbd>⌘↵</Kbd>
+              <span>刷全部匹配</span>
+            </span>
           )}
-        </div>
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>esc</Kbd>
+          <span>{keyword ? '清空 / 关闭' : '关闭'}</span>
+        </span>
       </div>
     </div>
   );
@@ -156,6 +456,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   onClose,
   onStartDrill,
 }) => {
-  if (!open) return null;
-  return <SearchModalInner questions={questions} onClose={onClose} onStartDrill={onStartDrill} />;
+  return (
+    <Dialog open={open} onClose={onClose} size="lg" align="top" showCloseButton={false}>
+      {open && (
+        <SearchModalContent questions={questions} onClose={onClose} onStartDrill={onStartDrill} />
+      )}
+    </Dialog>
+  );
 };

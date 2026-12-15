@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { prefersReducedMotion } from '../lib/motion';
 
 interface ConfettiBurstProps {
   trigger: number;
@@ -17,24 +18,22 @@ interface Particle {
   alpha: number;
 }
 
-const COLORS = ['#f59e0b', '#fbbf24', '#10b981', '#38bdf8', '#fb7185', '#a78bfa'];
+const LIGHT_COLORS = ['#09090b', '#52525b', '#a1a1aa', '#15852a', '#10b981', '#f97316'];
+const DARK_COLORS = ['#fafafa', '#a1a1aa', '#52525b', '#3bb44b', '#34d399', '#fb923c'];
 
 export const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ trigger }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (trigger <= 0) return;
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
+    if (trigger <= 0 || prefersReducedMotion()) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const isDark = document.documentElement.classList.contains('dark');
+    const palette = isDark ? DARK_COLORS : LIGHT_COLORS;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = window.innerWidth;
@@ -44,28 +43,28 @@ export const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ trigger }) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const originX = width * 0.5;
-    const originY = height * 0.38;
+    const originY = height * 0.36;
 
-    const particles: Particle[] = Array.from({ length: 65 }, () => {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
-      const speed = 5 + Math.random() * 9;
+    const particles: Particle[] = Array.from({ length: 56 }, () => {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.85;
+      const speed = 5 + Math.random() * 8.5;
       return {
-        x: originX + (Math.random() - 0.5) * 60,
+        x: originX + (Math.random() - 0.5) * 56,
         y: originY + (Math.random() - 0.5) * 20,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 1.5,
-        w: 6 + Math.random() * 5,
-        h: 4 + Math.random() * 4,
+        w: 6 + Math.random() * 4,
+        h: 3.5 + Math.random() * 3.5,
         rot: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.25,
-        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        vRot: (Math.random() - 0.5) * 0.24,
+        color: palette[Math.floor(Math.random() * palette.length)],
         alpha: 1,
       };
     });
 
     let rafId = 0;
     const start = performance.now();
-    const duration = 1750;
+    const duration = 1650;
 
     const tick = (now: number) => {
       const elapsed = now - start;
@@ -74,10 +73,10 @@ export const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ trigger }) => {
       for (const p of particles) {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.28; // gentle gravity
+        p.vy += 0.28;
         p.vx *= 0.99;
         p.rot += p.vRot;
-        p.alpha = Math.max(0, 1 - Math.max(0, elapsed - 900) / (duration - 900));
+        p.alpha = Math.max(0, 1 - Math.max(0, elapsed - 850) / (duration - 850));
 
         ctx.save();
         ctx.globalAlpha = p.alpha;

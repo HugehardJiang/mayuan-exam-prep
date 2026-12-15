@@ -1,6 +1,7 @@
+import { ArrowLeft, ArrowRight, Clock, Flag, Send } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, Clock, Flag, Send } from 'lucide-react';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { FOCUS_RING, enterStyle } from '../lib/motion';
+import { cn } from '../lib/utils';
 import type { ChapterMeta, MockExamItemResult, MockExamRecord, Question } from '../types';
 import {
   MOCK_DURATION_SECONDS,
@@ -12,6 +13,16 @@ import {
   isSingleCorrect,
 } from '../utils/examGenerator';
 import { playMilestoneSound, playSoftClick } from '../utils/sound';
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  HoldButton,
+  InlineAlert,
+  RollingNumber,
+  StatusPill,
+} from './bui';
 import { MockAnswerSheet } from './mock/MockAnswerSheet';
 import { MockLobby } from './mock/MockLobby';
 import { MockReportView } from './mock/MockReportView';
@@ -47,9 +58,6 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [activeReport, setActiveReport] = useState<MockExamRecord | null>(null);
   const [reportQuestions, setReportQuestions] = useState<Question[]>([]);
-
-  const confirmDialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(confirmSubmitOpen, confirmDialogRef, () => setConfirmSubmitOpen(false));
 
   const questionMap = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
 
@@ -256,70 +264,91 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
 
   if (phase === 'running' && currentQ) {
     const answeredCount = examQuestions.filter((q) => (answers[q.id]?.length ?? 0) > 0).length;
+    const unansweredCount = examQuestions.length - answeredCount;
+    const flaggedCount = Object.values(flagged).filter(Boolean).length;
     const curSelected = answers[currentQ.id] ?? [];
     const curFlagged = Boolean(flagged[currentQ.id]);
     const isUrgent = remainingSec <= 120;
     const isWarn = remainingSec <= 300 && !isUrgent;
+    const timerTone = isUrgent ? 'danger' : isWarn ? 'warning' : 'neutral';
 
     return (
-      <div className="animate-enter mx-auto max-w-6xl px-4 py-5 sm:px-6">
-        <div className="card-elevated mb-4 flex items-center justify-between rounded-2xl border bg-[#FCFAF5] px-5 py-3 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-sm font-bold tabular-nums ${
-                isUrgent
-                  ? 'animate-pulse bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
-                  : isWarn
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
-                    : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100'
-              }`}
+      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+        {/* Exam Top Status Bar */}
+        <Card
+          radius="2xl"
+          className="bui-enter mb-4 flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+          style={enterStyle(0)}
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <StatusPill
+              tone={timerTone}
+              dot={isUrgent || isWarn}
+              pulse={isUrgent}
+              icon={<Clock aria-hidden="true" className="size-3.5" />}
+              className="px-3 py-1 text-sm font-semibold"
             >
-              <Clock className="h-4 w-4" />
-              {formatCountdown(remainingSec)}
+              <RollingNumber value={formatCountdown(remainingSec)} />
+            </StatusPill>
+
+            <span className="text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+              已答{' '}
+              <strong className="font-semibold text-zinc-950 dark:text-zinc-50">
+                {answeredCount}
+              </strong>{' '}
+              / {examQuestions.length}
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              已答 {answeredCount} / {examQuestions.length}
-            </span>
+
+            {flaggedCount > 0 && (
+              <Badge variant="warning" size="sm">
+                疑难 {flaggedCount}
+              </Badge>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setConfirmSubmitOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
-          >
-            <Send className="h-3.5 w-3.5" />
+          <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
+            <Send aria-hidden="true" className="size-3.5" />
             <span>交卷</span>
-          </button>
-        </div>
+          </Button>
+        </Card>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_270px]">
-          <div className="card-elevated rounded-2xl border bg-[#FCFAF5] p-6 sm:p-8 dark:bg-slate-900">
-            <div className="mb-3 flex items-center justify-between text-xs">
-              <span className="font-semibold text-amber-800 dark:text-amber-300">
-                {currentQ.type === 'single'
-                  ? '单选题 (1.5分)'
-                  : `多选题 (${currentQ.options.length}选 · 2.5分)`}{' '}
-                · 第 {currentIndex + 1}/{examQuestions.length} 题
-              </span>
-              <button
-                type="button"
+          {/* Active Question Card */}
+          <Card radius="2xl" className="bui-enter p-6 sm:p-8" style={enterStyle(1)}>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Badge variant="subtle" size="md">
+                  {currentQ.type === 'single'
+                    ? '单选题 · 1.5 分'
+                    : `多选题 · ${currentQ.options.length}选 · 2.5 分`}
+                </Badge>
+                <span className="text-xs font-medium text-zinc-500 tabular-nums dark:text-zinc-400">
+                  第 {currentIndex + 1} / {examQuestions.length} 题
+                </span>
+              </div>
+
+              <Button
+                variant="outline"
+                size="xs"
                 onClick={() =>
                   setFlagged((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }))
                 }
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition ${
-                  curFlagged
-                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
-                    : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400'
-                }`}
+                className={cn(
+                  curFlagged &&
+                    'border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100/80 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/20',
+                )}
               >
-                <Flag className={`h-3.5 w-3.5 ${curFlagged ? 'fill-current' : ''}`} />
+                <Flag aria-hidden="true" className={cn('size-3', curFlagged && 'fill-current')} />
                 <span>{curFlagged ? '已标疑难' : '标疑难'}</span>
-              </button>
+              </Button>
             </div>
 
             <div key={currentQ.id} className="animate-question-in">
-              <h3 className="font-serif-cn text-[17px] leading-8 font-semibold text-slate-900 dark:text-slate-50">
-                {currentIndex + 1}. {currentQ.stem}
+              <h3 className="text-[17px] leading-8 font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                <span className="mr-1.5 text-zinc-400 tabular-nums dark:text-zinc-500">
+                  {currentIndex + 1}.
+                </span>
+                {currentQ.stem}
               </h3>
 
               <div className="mt-5 space-y-2.5">
@@ -330,22 +359,26 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
                       key={opt.key}
                       type="button"
                       onClick={() => selectOption(opt.key)}
-                      className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-all duration-150 ${
+                      aria-pressed={selected}
+                      className={cn(
+                        'flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors duration-150 ease-out',
+                        FOCUS_RING,
                         selected
-                          ? 'border-amber-500 bg-amber-50/90 shadow-xs dark:border-amber-500/60 dark:bg-amber-500/15'
-                          : 'border-slate-200 bg-white/85 hover:-translate-y-0.5 hover:border-amber-300 dark:border-slate-700 dark:bg-slate-800/60'
-                      }`}
+                          ? 'border-zinc-900 bg-zinc-900/[0.04] dark:border-zinc-100 dark:bg-zinc-100/[0.08]'
+                          : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/60',
+                      )}
                     >
                       <span
-                        className={`font-serif-cn mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] text-xs font-bold ${
+                        className={cn(
+                          'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums transition-colors duration-150 ease-out',
                           selected
-                            ? 'bg-amber-500 text-white dark:text-slate-950'
-                            : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                        }`}
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                            : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300',
+                        )}
                       >
                         {opt.key}
                       </span>
-                      <span className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                      <span className="text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
                         {opt.text}
                       </span>
                     </button>
@@ -354,37 +387,34 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
               </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-between border-t border-amber-500/15 pt-4 dark:border-slate-800">
-              <button
-                type="button"
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+              <Button
+                variant="outline"
+                size="sm"
                 disabled={currentIndex === 0}
                 onClick={() => setCurrentIndex((i) => i - 1)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft aria-hidden="true" className="size-3.5" />
                 <span>上一题</span>
-              </button>
+              </Button>
+
+              <span className="hidden text-[11px] text-zinc-400 sm:inline dark:text-zinc-500">
+                1–5 选择 · ←/→ 切题 · F 标疑难
+              </span>
+
               {currentIndex < examQuestions.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() => setCurrentIndex((i) => i + 1)}
-                  className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-amber-500 dark:text-slate-950"
-                >
+                <Button size="sm" onClick={() => setCurrentIndex((i) => i + 1)}>
                   <span>下一题</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+                  <ArrowRight aria-hidden="true" className="size-3.5" />
+                </Button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmSubmitOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
-                >
+                <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
                   <span>交卷</span>
-                  <Send className="h-3.5 w-3.5" />
-                </button>
+                  <Send aria-hidden="true" className="size-3.5" />
+                </Button>
               )}
             </div>
-          </div>
+          </Card>
 
           <MockAnswerSheet
             examQuestions={examQuestions}
@@ -395,46 +425,55 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
           />
         </div>
 
-        {confirmSubmitOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-            onClick={() => setConfirmSubmitOpen(false)}
-          >
-            <div
-              ref={confirmDialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="确认交卷"
-              tabIndex={-1}
-              onClick={(e) => e.stopPropagation()}
-              className="animate-enter w-full max-w-sm rounded-2xl border border-amber-500/25 bg-[#FCFAF5] p-6 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900"
-            >
-              <div className="font-serif-cn flex items-center gap-2 text-base font-bold">
-                <AlertCircle className="h-5 w-5 text-amber-600" />
-                <span>确认交卷？</span>
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                已完成 {answeredCount}/{examQuestions.length} 题。交卷后自动算分并把错题写入错题本。
-              </p>
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmSubmitOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+        {/* Confirm Submit Dialog with HoldButton for early submission */}
+        <Dialog
+          open={confirmSubmitOpen}
+          onClose={() => setConfirmSubmitOpen(false)}
+          size="sm"
+          title="确认交卷"
+          description="交卷后将立即结算得分，并自动将错题同步写入错题本。"
+          footer={
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirmSubmitOpen(false)}>
+                继续答题
+              </Button>
+              {unansweredCount > 0 ? (
+                <HoldButton
+                  variant="warning"
+                  holdDuration={900}
+                  holdingLabel="继续按住交卷…"
+                  completeLabel="正在交卷"
+                  resetAfter={0}
+                  onHoldComplete={finalizeExam}
+                  className="h-8 min-w-32 px-3 text-xs"
                 >
-                  继续答题
-                </button>
-                <button
-                  type="button"
-                  onClick={finalizeExam}
-                  className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
-                >
-                  确认交卷
-                </button>
-              </div>
+                  长按提前交卷
+                </HoldButton>
+              ) : (
+                <Button size="sm" onClick={finalizeExam}>
+                  <Send aria-hidden="true" className="size-3.5" />
+                  <span>确认交卷</span>
+                </Button>
+              )}
             </div>
+          }
+        >
+          <div className="space-y-3 p-5">
+            <InlineAlert
+              tone={unansweredCount > 0 ? 'warning' : 'success'}
+              title={
+                unansweredCount > 0
+                  ? `尚有 ${unansweredCount} 题未作答`
+                  : `已完成全部 ${examQuestions.length} 题`
+              }
+              description={
+                unansweredCount > 0
+                  ? `当前已答 ${answeredCount}/${examQuestions.length} 题。未答题目将按 0 分计入错题，请长按确认按钮提前交卷。`
+                  : `剩余时间 ${formatCountdown(remainingSec)}，确认后即可生成本次模考诊断报告。`
+              }
+            />
           </div>
-        )}
+        </Dialog>
       </div>
     );
   }

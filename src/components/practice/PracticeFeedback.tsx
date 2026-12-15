@@ -1,17 +1,10 @@
+import { ArrowUpRight, BookOpen, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  BookOpen,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Info,
-  XCircle,
-} from 'lucide-react';
 import type { Question, SectionNote } from '../../types';
 import { gradeMultipleChoice } from '../../utils/examGenerator';
 import { parseClozeSegments } from '../../utils/notesLoader';
 import { findRelevantNotePoints } from '../../utils/questionUtils';
+import { Badge, Button, InlineAlert } from '../bui';
 
 export interface GradedState {
   selected: string[];
@@ -24,12 +17,14 @@ interface PracticeFeedbackProps {
   question: Question;
   graded: GradedState;
   sectionNote: SectionNote | undefined;
+  onJumpToNote?: (sectionId: string, pointId?: string) => void;
 }
 
 export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
   question,
   graded,
   sectionNote,
+  onJumpToNote,
 }) => {
   const [showNoteDrawer, setShowNoteDrawer] = useState(false);
 
@@ -53,135 +48,155 @@ export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
     return keys.join('');
   };
 
+  const tone = graded.isCorrect
+    ? 'success'
+    : multiResult?.status === 'missed'
+      ? 'warning'
+      : 'danger';
+
+  const statusTitle = graded.isCorrect
+    ? '回答正确'
+    : isInstant
+      ? '回答错误'
+      : multiResult?.status === 'missed'
+        ? `漏选（少选 ${multiResult.missingKeys.join('、')}）`
+        : multiResult?.status === 'missed_and_wrong'
+          ? `错选 ${multiResult.wrongKeys.join('、')} 且漏选 ${multiResult.missingKeys.join('、')}`
+          : `错选（多选 ${multiResult?.wrongKeys.join('、')}）`;
+
+  const targetPointId = relevantPoints[0]?.id;
+
   return (
-    <div
-      className={`animate-enter mt-5 rounded-xl border px-4 py-3 text-xs ${
-        graded.isCorrect
-          ? 'border-emerald-300 bg-emerald-50/75 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200'
-          : 'border-rose-300 bg-rose-50/75 text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200'
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-sm font-bold">
-          {graded.isCorrect ? (
-            <>
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span>回答正确</span>
-            </>
-          ) : (
-            <>
-              {multiResult?.status === 'missed' ? (
-                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              ) : (
-                <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-              )}
-              <span>
-                {isInstant
-                  ? '回答错误'
-                  : multiResult?.status === 'missed'
-                    ? `漏选（少选 ${multiResult.missingKeys.join('、')}）`
-                    : multiResult?.status === 'missed_and_wrong'
-                      ? `错选 ${multiResult.wrongKeys.join('、')} 且漏选 ${multiResult.missingKeys.join('、')}`
-                      : `错选（多选 ${multiResult?.wrongKeys.join('、')}）`}
+    <InlineAlert
+      tone={tone}
+      className="mt-5"
+      title={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>{statusTitle}</span>
+          <div className="flex items-center gap-2 text-xs font-medium">
+            <Badge variant="outline" size="sm">
+              参考答案 <span className="bui-mono ml-1 font-semibold">{question.answerStr}</span>
+            </Badge>
+            <span className="text-zinc-500 dark:text-zinc-400">
+              已选{' '}
+              <span className="bui-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                {formatSelectedDisplay(graded.selected)}
               </span>
-            </>
-          )}
+            </span>
+          </div>
         </div>
-        <div className="font-semibold">
-          参考答案：<span className="font-mono text-sm">{question.answerStr}</span>
-          <span className="ml-3 opacity-80">已选：{formatSelectedDisplay(graded.selected)}</span>
-        </div>
-      </div>
-
-      {/* Multiple-choice distractor / missed option text breakdown */}
-      {multiResult && !multiResult.isCorrect && (
-        <div className="mt-2 space-y-1 border-t border-current/10 pt-2 leading-relaxed">
-          {multiResult.missingKeys.length > 0 && (
-            <p>
-              <strong className="text-amber-800 dark:text-amber-300">漏选应选：</strong>
-              {multiResult.missingKeys
-                .map((k) => `${k}.${optionTextByKey.get(k) ?? ''}`)
-                .join('；')}
-            </p>
-          )}
-          {multiResult.wrongKeys.length > 0 && (
-            <p>
-              <strong className="text-rose-700 dark:text-rose-300">误选排除：</strong>
-              {multiResult.wrongKeys.map((k) => `${k}.${optionTextByKey.get(k) ?? ''}`).join('；')}
-            </p>
-          )}
-        </div>
-      )}
-
-      {question.explanation && (
-        <div className="mt-2 flex items-start gap-1.5 border-t border-current/10 pt-2 opacity-90">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>原题说明：{question.explanation}</span>
-        </div>
-      )}
-
-      {question.answerNote && (
-        <div className="mt-1.5 flex items-start gap-1.5 opacity-90">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>{question.answerNote}</span>
-        </div>
-      )}
-
-      {graded.removedFromWrongBook && (
-        <div className="mt-2 font-semibold text-emerald-700 dark:text-emerald-300">
-          🎉 连续答对 2 次，本题已自动移出错题本！
-        </div>
-      )}
-
-      {/* Knowledge Point Closure Drawer Trigger */}
-      {relevantPoints.length > 0 && (
-        <div className="mt-2.5 border-t border-current/10 pt-2">
-          <button
-            type="button"
-            onClick={() => setShowNoteDrawer((v) => !v)}
-            className="inline-flex items-center gap-1 font-semibold text-amber-800 hover:underline dark:text-amber-300"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            <span>{showNoteDrawer ? '收起本节对应背诵点' : '查看本节对应背诵点（巩固考点）'}</span>
-            {showNoteDrawer ? (
-              <ChevronUp className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
+      }
+      action={
+        relevantPoints.length > 0 || onJumpToNote ? (
+          <>
+            {relevantPoints.length > 0 && (
+              <Button
+                variant="outline"
+                size="xs"
+                aria-expanded={showNoteDrawer}
+                onClick={() => setShowNoteDrawer((v) => !v)}
+                className="gap-1.5"
+              >
+                <BookOpen aria-hidden="true" className="size-3.5" />
+                <span>{showNoteDrawer ? '收起对应背诵点' : '展开对应背诵点'}</span>
+                {showNoteDrawer ? (
+                  <ChevronUp aria-hidden="true" className="size-3.5" />
+                ) : (
+                  <ChevronDown aria-hidden="true" className="size-3.5" />
+                )}
+              </Button>
             )}
-          </button>
+            {onJumpToNote && (
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={() => onJumpToNote(question.sectionId, targetPointId)}
+                className="gap-1"
+              >
+                <span>跳转原节背诵</span>
+                <ArrowUpRight aria-hidden="true" className="size-3.5" />
+              </Button>
+            )}
+          </>
+        ) : undefined
+      }
+    >
+      <div className="mt-2 space-y-2 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+        {/* Multiple-choice distractor / missed option breakdown */}
+        {multiResult && !multiResult.isCorrect && (
+          <div className="space-y-1 border-t border-zinc-200/70 pt-2 dark:border-zinc-800/80">
+            {multiResult.missingKeys.length > 0 && (
+              <p>
+                <span className="font-semibold text-orange-700 dark:text-orange-300">
+                  漏选应选：
+                </span>
+                {multiResult.missingKeys
+                  .map((k) => `${k}.${optionTextByKey.get(k) ?? ''}`)
+                  .join('；')}
+              </p>
+            )}
+            {multiResult.wrongKeys.length > 0 && (
+              <p>
+                <span className="font-semibold text-rose-700 dark:text-rose-300">误选排除：</span>
+                {multiResult.wrongKeys
+                  .map((k) => `${k}.${optionTextByKey.get(k) ?? ''}`)
+                  .join('；')}
+              </p>
+            )}
+          </div>
+        )}
 
-          {showNoteDrawer && (
-            <div className="animate-enter mt-2.5 space-y-2 rounded-lg border border-amber-500/20 bg-white/90 p-3 text-slate-800 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-200">
-              {relevantPoints.slice(0, 2).map((pt) => (
-                <div key={pt.id}>
-                  <div className="font-serif-cn font-bold text-slate-900 dark:text-slate-100">
-                    {pt.heading}
-                  </div>
-                  <p className="mt-0.5 leading-6">
-                    {parseClozeSegments(pt.id, pt.content).map((seg) =>
-                      seg.type === 'text' ? (
-                        <React.Fragment key={seg.key}>{seg.value}</React.Fragment>
-                      ) : (
-                        <span
-                          key={seg.key}
-                          className="mx-0.5 rounded bg-amber-100/90 px-1 font-semibold text-amber-950 dark:bg-amber-500/20 dark:text-amber-200"
-                        >
-                          {seg.value}
-                        </span>
-                      ),
-                    )}
-                  </p>
+        {question.explanation && (
+          <div className="flex items-start gap-1.5 border-t border-zinc-200/70 pt-2 dark:border-zinc-800/80">
+            <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-zinc-500" />
+            <span>原题说明：{question.explanation}</span>
+          </div>
+        )}
+
+        {question.answerNote && (
+          <div className="flex items-start gap-1.5">
+            <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-zinc-500" />
+            <span>{question.answerNote}</span>
+          </div>
+        )}
+
+        {graded.removedFromWrongBook && (
+          <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+            连续答对 2 次，本题已自动移出错题本。
+          </p>
+        )}
+
+        {showNoteDrawer && relevantPoints.length > 0 && (
+          <div className="bui-enter space-y-2.5 rounded-xl border border-zinc-200 bg-white p-3.5 text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+            {relevantPoints.slice(0, 2).map((pt) => (
+              <div key={pt.id}>
+                <div className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
+                  {pt.heading}
                 </div>
-              ))}
-              {sectionNote?.mnemonics && sectionNote.mnemonics.length > 0 && (
-                <div className="border-l-2 border-cinnabar-500 pl-2.5 text-[11px] text-cinnabar-700 dark:text-cinnabar-300">
-                  速记：{sectionNote.mnemonics[0]}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+                <p className="mt-1 text-xs leading-6 text-zinc-600 dark:text-zinc-400">
+                  {parseClozeSegments(pt.id, pt.content).map((seg) =>
+                    seg.type === 'text' ? (
+                      <React.Fragment key={seg.key}>{seg.value}</React.Fragment>
+                    ) : (
+                      <span
+                        key={seg.key}
+                        className="mx-0.5 inline rounded-[4px] bg-zinc-100 px-1 py-0.5 font-medium text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
+                      >
+                        {seg.value}
+                      </span>
+                    ),
+                  )}
+                </p>
+              </div>
+            ))}
+            {sectionNote?.mnemonics && sectionNote.mnemonics.length > 0 && (
+              <div className="border-l-2 border-zinc-300 pl-2.5 text-[11px] text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+                速记：{sectionNote.mnemonics[0]}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </InlineAlert>
   );
 };
