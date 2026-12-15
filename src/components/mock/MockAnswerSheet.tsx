@@ -87,7 +87,7 @@ export const MockAnswerSheet: React.FC<MockAnswerSheetProps> = ({
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-zinc-200 pt-3 text-[11px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-zinc-200 pt-4 text-[11px] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-xs bg-zinc-900 dark:bg-zinc-100" />
           已答

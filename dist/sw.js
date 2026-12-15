@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mayuan-v2.0.0';
+const CACHE_NAME = 'mayuan-v2.0.1';
 const PRECACHE_URLS = ['./', './index.html', './icon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

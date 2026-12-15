@@ -688,7 +688,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
         </div>
 
         {/* Desktop Footer */}
-        <div className="hidden items-center justify-between border-t border-zinc-200 px-5 py-3 sm:flex dark:border-zinc-800">
+        <div className="hidden items-center justify-between border-t border-zinc-200 px-5 py-3.5 sm:flex dark:border-zinc-800">
           <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
             1-4 / A-D 选 · Enter 提交/下一题 · ←/→ 切题 · S 收藏
           </span>

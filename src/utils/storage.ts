@@ -21,6 +21,7 @@ export const STORAGE_KEYS = {
   DEDUPE_ENABLED: 'mayuan_prep_v1_dedupe',
   AUTO_ADVANCE: 'mayuan_prep_v1_auto_advance',
   SECTION_CURSORS: 'mayuan_prep_v1_section_cursors',
+  SIDE_ISLAND: 'mayuan_prep_v1_side_island',
 } as const;
 
 /**
@@ -554,4 +555,18 @@ export function loadSectionCursors(): Record<string, string> {
 
 export function saveSectionCursors(cursors: Record<string, string>): void {
   safeWriteJson(STORAGE_KEYS.SECTION_CURSORS, cursors);
+}
+
+export function loadSideIslandOpen(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SIDE_ISLAND);
+    if (raw === 'false') return false;
+  } catch {
+    // ignore
+  }
+  return true;
+}
+
+export function saveSideIslandOpen(open: boolean): void {
+  safeSetString(STORAGE_KEYS.SIDE_ISLAND, open ? 'true' : 'false');
 }

@@ -160,7 +160,7 @@ export const MockReportView: React.FC<MockReportViewProps> = ({
         </div>
 
         {/* Segmented Score Breakdown Bar (inspired by metric-card.tsx) */}
-        <div className="mt-5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+        <div className="mt-5 border-t border-zinc-200 pt-5 dark:border-zinc-800">
           <div className="mb-2 flex items-center justify-between text-xs">
             <span className="font-medium text-zinc-700 dark:text-zinc-300">试卷题型构成</span>
             <span className="text-zinc-500 tabular-nums dark:text-zinc-400">
@@ -209,7 +209,7 @@ export const MockReportView: React.FC<MockReportViewProps> = ({
         </div>
 
         {/* Chapter Error Distribution */}
-        <div className="mt-5 space-y-2.5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+        <div className="mt-5 space-y-2.5 border-t border-zinc-200 pt-5 dark:border-zinc-800">
           <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">错题章节分布</div>
           <div className="space-y-2">
             {report.chapterStats.map((st) => {

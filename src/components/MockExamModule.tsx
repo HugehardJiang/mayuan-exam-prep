@@ -56,6 +56,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [remainingSec, setRemainingSec] = useState(MOCK_DURATION_SECONDS);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  const closeConfirmSubmit = useCallback(() => setConfirmSubmitOpen(false), []);
   const [activeReport, setActiveReport] = useState<MockExamRecord | null>(null);
   const [reportQuestions, setReportQuestions] = useState<Question[]>([]);
 
@@ -387,7 +388,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
               <Button
                 variant="outline"
                 size="sm"
@@ -428,13 +429,13 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
         {/* Confirm Submit Dialog with HoldButton for early submission */}
         <Dialog
           open={confirmSubmitOpen}
-          onClose={() => setConfirmSubmitOpen(false)}
+          onClose={closeConfirmSubmit}
           size="sm"
           title="确认交卷"
           description="交卷后将立即结算得分，并自动将错题同步写入错题本。"
           footer={
             <div className="flex items-center justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setConfirmSubmitOpen(false)}>
+              <Button variant="outline" size="sm" onClick={closeConfirmSubmit}>
                 继续答题
               </Button>
               {unansweredCount > 0 ? (
@@ -445,7 +446,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
                   completeLabel="正在交卷"
                   resetAfter={0}
                   onHoldComplete={finalizeExam}
-                  className="h-8 min-w-32 px-3 text-xs"
+                  className="h-8 min-w-[144px] px-3 text-xs"
                 >
                   长按提前交卷
                 </HoldButton>

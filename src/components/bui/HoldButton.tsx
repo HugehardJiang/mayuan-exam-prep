@@ -94,6 +94,7 @@ const HOLD_KEYS = new Set([' ', 'Enter']);
 const LABEL_TRANSITION = { duration: 0.2, ease: EASE_OUT };
 const DRAIN_MS = 300;
 const LABEL_DELAY_MS = 150;
+const POINTER_HIT_SLOP_PX = 16;
 
 function DrawnCheck() {
   return (
@@ -124,9 +125,11 @@ export function HoldButton({
   type = 'button',
   disabled,
   onPointerDown,
+  onPointerMove,
   onPointerUp,
   onPointerLeave,
   onPointerCancel,
+  onLostPointerCapture,
   onKeyDown,
   onKeyUp,
   onBlur,
@@ -136,6 +139,7 @@ export function HoldButton({
   const [showHoldingLabel, setShowHoldingLabel] = useState(false);
   const labelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const phaseRef = useRef<Phase>('idle');
+  const activePointerIdRef = useRef<number | null>(null);
   const progress = useMotionValue(0);
   const animationRef = useRef<AnimationPlaybackControls | null>(null);
   const resetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -209,13 +213,45 @@ export function HoldButton({
     });
   };
 
+  const releaseActivePointer = (el: HTMLButtonElement, pointerId: number) => {
+    if (typeof el.hasPointerCapture === 'function' && el.hasPointerCapture(pointerId)) {
+      try {
+        el.releasePointerCapture(pointerId);
+      } catch {
+        // Ignore if capture was already lost
+      }
+    }
+    activePointerIdRef.current = null;
+    endHold();
+  };
+
   const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     onPointerDown?.(e);
-    if (e.button !== 0) return;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    if (e.button !== 0 || disabled || phaseRef.current !== 'idle') return;
+    if (activePointerIdRef.current !== null) return;
+    activePointerIdRef.current = e.pointerId;
+    if (typeof e.currentTarget.setPointerCapture === 'function') {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic pointer events without an active pointer
+      }
     }
     startHold();
+  };
+
+  const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+    onPointerMove?.(e);
+    if (activePointerIdRef.current !== e.pointerId) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const isOutside =
+      e.clientX < rect.left - POINTER_HIT_SLOP_PX ||
+      e.clientX > rect.right + POINTER_HIT_SLOP_PX ||
+      e.clientY < rect.top - POINTER_HIT_SLOP_PX ||
+      e.clientY > rect.bottom + POINTER_HIT_SLOP_PX;
+    if (isOutside) {
+      releaseActivePointer(e.currentTarget, e.pointerId);
+    }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -250,22 +286,38 @@ export function HoldButton({
       disabled={disabled}
       onBlur={(e) => {
         onBlur?.(e);
-        endHold();
+        if (activePointerIdRef.current === null) {
+          endHold();
+        }
       }}
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}
+      onLostPointerCapture={(e) => {
+        onLostPointerCapture?.(e);
+        if (activePointerIdRef.current === null || activePointerIdRef.current === e.pointerId) {
+          activePointerIdRef.current = null;
+          endHold();
+        }
+      }}
       onPointerCancel={(e) => {
         onPointerCancel?.(e);
-        endHold();
+        if (activePointerIdRef.current === null || activePointerIdRef.current === e.pointerId) {
+          releaseActivePointer(e.currentTarget, e.pointerId);
+        }
       }}
       onPointerDown={handlePointerDown}
       onPointerLeave={(e) => {
         onPointerLeave?.(e);
-        endHold();
+        if (activePointerIdRef.current === null) {
+          endHold();
+        }
       }}
+      onPointerMove={handlePointerMove}
       onPointerUp={(e) => {
         onPointerUp?.(e);
-        endHold();
+        if (activePointerIdRef.current === null || activePointerIdRef.current === e.pointerId) {
+          releaseActivePointer(e.currentTarget, e.pointerId);
+        }
       }}
       type={type}
     >

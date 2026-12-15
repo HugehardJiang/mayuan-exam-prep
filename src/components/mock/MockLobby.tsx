@@ -93,7 +93,7 @@ export const MockLobby: React.FC<MockLobbyProps> = ({
 
       {examHistory.length > 0 && (
         <Card radius="2xl" className="bui-enter" style={enterStyle(1)}>
-          <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
             <CardTitle className="text-sm">历史模考记录</CardTitle>
             <Badge variant="subtle">{examHistory.length} 次</Badge>
           </CardHeader>

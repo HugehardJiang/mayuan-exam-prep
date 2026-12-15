@@ -1,5 +1,6 @@
 import type { ChapterMeta, NotePoint, Question, QuestionRecord, SectionNote } from '../types';
-import { normalizeStemForDedup } from './examGenerator';
+import { normalizeStemForDedup, shuffleArray } from './examGenerator';
+import { isDueForEbbinghaus } from './storage';
 
 const BANK_PRIORITY: Record<string, number> = {
   '1jikao': 0,
@@ -174,4 +175,41 @@ export function findRelevantNotePoints(
   });
 
   return scored.map((s) => s.pt);
+}
+
+/**
+ * Pick up to `limit` questions for a 3-minute smart sprint, prioritizing
+ * Ebbinghaus-due items, wrong-book items, unattempted 1jikao items, and other unattempted items.
+ */
+export function buildQuickSprintQuestions(
+  allQuestions: readonly Question[],
+  records: Record<string, QuestionRecord>,
+  now = Date.now(),
+  limit = 10,
+): Question[] {
+  const picked: Question[] = [];
+  const seen = new Set<string>();
+
+  const addFrom = (pool: Question[]) => {
+    for (const q of pool) {
+      if (picked.length >= limit) break;
+      if (seen.has(q.id)) continue;
+      seen.add(q.id);
+      picked.push(q);
+    }
+  };
+
+  addFrom(shuffleArray(allQuestions.filter((q) => isDueForEbbinghaus(records[q.id], now))));
+  addFrom(shuffleArray(allQuestions.filter((q) => records[q.id]?.inWrongBook)));
+  addFrom(
+    shuffleArray(
+      allQuestions.filter(
+        (q) => q.bankId === '1jikao' && (!records[q.id] || records[q.id].attempts === 0),
+      ),
+    ),
+  );
+  addFrom(shuffleArray(allQuestions.filter((q) => !records[q.id] || records[q.id].attempts === 0)));
+  addFrom(shuffleArray(allQuestions));
+
+  return picked;
 }

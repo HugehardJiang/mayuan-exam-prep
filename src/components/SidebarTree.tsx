@@ -219,7 +219,7 @@ export const SidebarTree: React.FC<SidebarTreeProps> = ({
         </div>
 
         {/* Chapter & Section Tree */}
-        <ul ref={listRef} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 py-2">
+        <ul ref={listRef} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 py-2.5">
           {chapters.map((ch) => {
             const isExpanded = expandedChapters[ch.id] ?? true;
             const chStat = chapterStats.get(ch.id) ?? { total: 0, attempted: 0, wrongCount: 0 };

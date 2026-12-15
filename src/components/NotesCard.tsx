@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen, Check, Eye, EyeOff, Lightbulb } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
-import { FOCUS_RING } from '../lib/motion';
+import { FOCUS_RING, prefersReducedMotion } from '../lib/motion';
 import { cn } from '../lib/utils';
 import type { SectionMeta, SectionNote } from '../types';
 import { parseClozeSegments } from '../utils/notesLoader';
@@ -62,7 +62,10 @@ export const NotesCard: React.FC<NotesCardProps> = ({
     if (!highlightPointId) return;
     const el = document.getElementById(`note-point-${highlightPointId}`);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'center',
+      });
     }
   }, [highlightPointId]);
 
@@ -118,9 +121,9 @@ export const NotesCard: React.FC<NotesCardProps> = ({
 
   return (
     <Card radius="2xl" surface="default" className="bui-enter overflow-hidden">
-      <CardHeader className="gap-4 pb-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+      <CardHeader className="gap-4 pb-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+          <div className="min-w-0 sm:min-w-[240px] sm:flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" size="sm">
                 {sectionLabel}
@@ -199,7 +202,7 @@ export const NotesCard: React.FC<NotesCardProps> = ({
 
       <div className="border-t border-zinc-200 dark:border-zinc-800" />
 
-      <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4 pt-5 sm:pt-6">
         {/* Cloze Quick Controls */}
         {clozeMode && note && note.points.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-900/60">
@@ -235,7 +238,7 @@ export const NotesCard: React.FC<NotesCardProps> = ({
                   key={pt.id}
                   id={`note-point-${pt.id}`}
                   className={cn(
-                    'rounded-xl border px-4 py-3.5 transition-colors duration-150',
+                    'rounded-xl border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300',
                     isMastered
                       ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20'
                       : 'border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-900/40',

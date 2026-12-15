@@ -12,7 +12,8 @@ import type {
   SectionNote,
 } from '../types';
 import { shuffleArray } from '../utils/examGenerator';
-import { type DailyStats, isDueForEbbinghaus } from '../utils/storage';
+import { buildQuickSprintQuestions } from '../utils/questionUtils';
+import { type DailyStats } from '../utils/storage';
 import { DailyMomentumBar } from './DailyMomentumBar';
 import { NotesCard } from './NotesCard';
 import { PracticeView } from './PracticeView';
@@ -46,6 +47,11 @@ interface StudyModuleProps {
   onCelebrate: () => void;
   selectedSectionId: string;
   onSelectSection: (sectionId: string) => void;
+  viewMode: 'notes' | 'practice';
+  onChangeViewMode: (mode: 'notes' | 'practice') => void;
+  highlightPointId: string | null;
+  onHighlightPoint: (pointId: string | null) => void;
+  onSprintActiveChange?: (active: boolean) => void;
   onRecordAnswer: (
     questionId: string,
     isCorrect: boolean,
@@ -80,15 +86,18 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
   onCelebrate,
   selectedSectionId,
   onSelectSection,
+  viewMode,
+  onChangeViewMode,
+  highlightPointId,
+  onHighlightPoint,
+  onSprintActiveChange,
   onRecordAnswer,
   onToggleBookmark,
 }) => {
-  const [viewMode, setViewMode] = useState<'notes' | 'practice'>('notes');
   const [filterMode, setFilterMode] = useState<PracticeFilterMode>('all');
   const [shuffleOrder, setShuffleOrder] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
   const [sprintQuestions, setSprintQuestions] = useState<Question[] | null>(null);
-  const [highlightPointId, setHighlightPointId] = useState<string | null>(null);
 
   const questionsBySection = useMemo(() => {
     const map = new Map<string, Question[]>();
@@ -182,8 +191,9 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
   const handleSelectSection = (secId: string) => {
     onSelectSection(secId);
     setSprintQuestions(null);
-    setHighlightPointId(null);
-    setViewMode('notes');
+    onSprintActiveChange?.(false);
+    onHighlightPoint(null);
+    onChangeViewMode('notes');
     setFilterMode('all');
     setMobileTreeOpen(false);
   };
@@ -193,39 +203,14 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
       onSelectSection(sectionId);
     }
     setSprintQuestions(null);
-    setViewMode('notes');
-    setHighlightPointId(pointId ?? null);
+    onSprintActiveChange?.(false);
+    onChangeViewMode('notes');
+    onHighlightPoint(pointId ?? null);
   };
 
   const handleQuickSprint = () => {
-    const now = Date.now();
-    const picked: Question[] = [];
-    const seen = new Set<string>();
-
-    const addFrom = (pool: Question[]) => {
-      for (const q of pool) {
-        if (picked.length >= 10) break;
-        if (seen.has(q.id)) continue;
-        seen.add(q.id);
-        picked.push(q);
-      }
-    };
-
-    addFrom(shuffleArray(allQuestions.filter((q) => isDueForEbbinghaus(records[q.id], now))));
-    addFrom(shuffleArray(allQuestions.filter((q) => records[q.id]?.inWrongBook)));
-    addFrom(
-      shuffleArray(
-        allQuestions.filter(
-          (q) => q.bankId === '1jikao' && (!records[q.id] || records[q.id].attempts === 0),
-        ),
-      ),
-    );
-    addFrom(
-      shuffleArray(allQuestions.filter((q) => !records[q.id] || records[q.id].attempts === 0)),
-    );
-    addFrom(shuffleArray(allQuestions));
-
-    setSprintQuestions(picked);
+    setSprintQuestions(buildQuickSprintQuestions(allQuestions, records));
+    onSprintActiveChange?.(true);
   };
 
   const filterChips: { id: PracticeFilterMode; label: string; count: number }[] = [
@@ -279,7 +264,10 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
             onRecordAnswer={onRecordAnswer}
             onToggleBookmark={onToggleBookmark}
             exitLabel="返回章节学习"
-            onExit={() => setSprintQuestions(null)}
+            onExit={() => {
+              setSprintQuestions(null);
+              onSprintActiveChange?.(false);
+            }}
           />
         </div>
       ) : (
@@ -345,8 +333,8 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
                   value={activeViewMode}
                   label="学习模式"
                   onChange={(id) => {
-                    setHighlightPointId(null);
-                    setViewMode(id as 'notes' | 'practice');
+                    onHighlightPoint(null);
+                    onChangeViewMode(id as 'notes' | 'practice');
                   }}
                 />
 
@@ -400,8 +388,8 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
                   onToggleMasteredPoint={onToggleMasteredPoint}
                   onStartPractice={() => {
                     setFilterMode('all');
-                    setHighlightPointId(null);
-                    setViewMode('practice');
+                    onHighlightPoint(null);
+                    onChangeViewMode('practice');
                   }}
                 />
               ) : (
@@ -430,7 +418,7 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
                   onRecordAnswer={onRecordAnswer}
                   onToggleBookmark={onToggleBookmark}
                   exitLabel="回看笔记"
-                  onExit={() => setViewMode('notes')}
+                  onExit={() => onChangeViewMode('notes')}
                 />
               )}
             </div>

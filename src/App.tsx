@@ -14,7 +14,7 @@ import type {
   ThemeMode,
 } from './types';
 import { fetchExternalNotes, getBundledNotes } from './utils/notesLoader';
-import { dedupeStudyQuestions } from './utils/questionUtils';
+import { buildQuickSprintQuestions, dedupeStudyQuestions } from './utils/questionUtils';
 import { playMilestoneSound, playSoftClick } from './utils/sound';
 import {
   type DailyStats,
@@ -61,6 +61,8 @@ import { ReviewModule } from './components/ReviewModule';
 import { SearchModal } from './components/SearchModal';
 import { SplashScreen } from './components/SplashScreen';
 import { StudyModule } from './components/StudyModule';
+import { type StudySubMode, WidescreenRails } from './components/WidescreenRails';
+import { prefersReducedMotion } from './lib/motion';
 
 const questionBank = bundledQuestionsRaw as QuestionBank;
 const GOAL_CYCLE = [20, 30, 50, 80] as const;
@@ -144,9 +146,15 @@ export default function App() {
 
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
-  const [searchDrill, setSearchDrill] = useState<{ title: string; questions: Question[] } | null>(
-    null,
-  );
+  const [searchDrill, setSearchDrill] = useState<{
+    title: string;
+    exitLabel?: string;
+    questions: Question[];
+  } | null>(null);
+  const [studyViewMode, setStudyViewMode] = useState<'notes' | 'practice'>('notes');
+  const [studySprintActive, setStudySprintActive] = useState(false);
+  const [highlightPointId, setHighlightPointId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const [confettiTrigger, setConfettiTrigger] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -317,6 +325,70 @@ export default function App() {
     saveLastSection(sectionId);
   }, []);
 
+  const handleHighlightPoint = useCallback((pointId: string | null) => {
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+    setHighlightPointId(pointId);
+    if (pointId) {
+      highlightTimerRef.current = window.setTimeout(() => {
+        highlightTimerRef.current = null;
+        setHighlightPointId((cur) => (cur === pointId ? null : cur));
+      }, 2200);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleJumpToNoteFromDrill = useCallback(
+    (sectionId: string, pointId?: string) => {
+      setSearchDrill(null);
+      setActiveTab('study');
+      setStudySprintActive(false);
+      setStudyViewMode('notes');
+      if (sectionId) {
+        setSelectedSectionId(sectionId);
+        saveLastSection(sectionId);
+      }
+      handleHighlightPoint(pointId ?? null);
+    },
+    [handleHighlightPoint],
+  );
+
+  const handleSelectNotePoint = useCallback(
+    (pointId: string) => {
+      setSearchDrill(null);
+      setActiveTab('study');
+      setStudySprintActive(false);
+      setStudyViewMode('notes');
+      handleHighlightPoint(pointId);
+      const el = document.getElementById(`note-point-${pointId}`);
+      if (el) {
+        el.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'center',
+        });
+      }
+    },
+    [handleHighlightPoint],
+  );
+
+  const handleGlobalQuickSprint = useCallback(() => {
+    const picked = buildQuickSprintQuestions(dedupedAllQuestions, recordsRef.current);
+    setSearchDrill({
+      title: '3 分钟智能快刷（精选 10 题）',
+      exitLabel: '返回上一视图',
+      questions: picked,
+    });
+  }, [dedupedAllQuestions]);
+
   const handleToggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
       const next = !prev;
@@ -464,17 +536,38 @@ export default function App() {
     setNowTs(Date.now());
   }, []);
 
-  const { wrongBookCount, dueReviewCount } = useMemo(() => {
+  const { wrongBookCount, dueReviewCount, redListCount, bookmarkCount } = useMemo(() => {
     let wrong = 0;
     let due = 0;
+    let red = 0;
+    let bookmarked = 0;
     for (const q of questionBank.questions) {
       const r = records[q.id];
       if (!r) continue;
-      if (r.inWrongBook) wrong += 1;
+      if (r.inWrongBook) {
+        wrong += 1;
+        if (r.wrongCount >= 2) red += 1;
+      }
       if (isDueForEbbinghaus(r, nowTs)) due += 1;
+      if (r.bookmarked) bookmarked += 1;
     }
-    return { wrongBookCount: wrong, dueReviewCount: due };
+    return {
+      wrongBookCount: wrong,
+      dueReviewCount: due,
+      redListCount: red,
+      bookmarkCount: bookmarked,
+    };
   }, [records, nowTs]);
+
+  const masteredQuestionsCount = useMemo(() => {
+    let count = 0;
+    for (const q of dedupedAllQuestions) {
+      if (records[q.id]?.lastResult === 'correct') count += 1;
+    }
+    return count;
+  }, [dedupedAllQuestions, records]);
+
+  const studySubMode: StudySubMode = studySprintActive ? 'sprint' : studyViewMode;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -494,6 +587,7 @@ export default function App() {
             activeTab={activeTab}
             onTabChange={(tab) => {
               setSearchDrill(null);
+              setStudySprintActive(false);
               setActiveTab(tab);
             }}
             theme={theme}
@@ -526,7 +620,8 @@ export default function App() {
                   onCelebrate={triggerCelebrate}
                   onRecordAnswer={handleRecordAnswer}
                   onToggleBookmark={handleToggleBookmark}
-                  exitLabel="结束搜题专练"
+                  onJumpToNote={handleJumpToNoteFromDrill}
+                  exitLabel={searchDrill.exitLabel ?? '结束搜题专练'}
                   onExit={() => setSearchDrill(null)}
                 />
               </div>
@@ -558,6 +653,11 @@ export default function App() {
                     onCelebrate={triggerCelebrate}
                     selectedSectionId={selectedSectionId}
                     onSelectSection={handleSelectSection}
+                    viewMode={studyViewMode}
+                    onChangeViewMode={setStudyViewMode}
+                    highlightPointId={highlightPointId}
+                    onHighlightPoint={handleHighlightPoint}
+                    onSprintActiveChange={setStudySprintActive}
                     onRecordAnswer={handleRecordAnswer}
                     onToggleBookmark={handleToggleBookmark}
                   />
@@ -593,6 +693,36 @@ export default function App() {
               </div>
             )}
           </main>
+
+          <WidescreenRails
+            activeTab={activeTab}
+            isSearchDrill={Boolean(searchDrill)}
+            studySubMode={studySubMode}
+            theme={theme}
+            soundEnabled={soundEnabled}
+            dailyStats={dailyStats}
+            masteredQuestionsCount={masteredQuestionsCount}
+            totalQuestionsCount={dedupedAllQuestions.length}
+            wrongBookCount={wrongBookCount}
+            dueReviewCount={dueReviewCount}
+            redListCount={redListCount}
+            bookmarkCount={bookmarkCount}
+            daysLeft={daysLeft}
+            examDate={examDate}
+            currentNote={mergedNotes[selectedSectionId]}
+            masteredPoints={masteredPoints}
+            onOpenSearchModal={() => setSearchModalOpen(true)}
+            onQuickSprint={handleGlobalQuickSprint}
+            onSelectTab={(tab) => {
+              setSearchDrill(null);
+              setStudySprintActive(false);
+              setActiveTab(tab);
+            }}
+            onToggleSound={handleToggleSound}
+            onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            onOpenBackupModal={() => setBackupModalOpen(true)}
+            onSelectNotePoint={handleSelectNotePoint}
+          />
         </div>
 
         <SearchModal
