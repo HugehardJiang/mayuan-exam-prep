@@ -461,7 +461,38 @@ EOF
   systemctl enable "${APP_NAME}.service" >/dev/null 2>&1 || true
 }
 
+migrate_legacy_telemetry_env() {
+  local target_env="${INSTALL_DIR}/telemetry.env"
+  [[ -f "$target_env" ]] && return 0
+
+  local src=""
+  local cand=""
+  if [[ -f "${CURRENT_LINK}/telemetry.env" ]]; then
+    src="${CURRENT_LINK}/telemetry.env"
+  fi
+  if [[ -z "$src" && -d "$RELEASES_DIR" ]]; then
+    while IFS= read -r cand; do
+      if [[ -f "$cand" ]]; then
+        src="$cand"
+        break
+      fi
+    done < <(ls -1dt "${RELEASES_DIR}"/*/telemetry.env 2>/dev/null || true)
+  fi
+
+  if [[ -n "$src" ]]; then
+    mkdir -p "$INSTALL_DIR"
+    local tmp_env="${target_env}.tmp.$$"
+    cp -f "$src" "$tmp_env"
+    chmod 600 "$tmp_env"
+    mv -f "$tmp_env" "$target_env"
+    chmod 600 "$target_env"
+    rm -f "$src" 2>/dev/null || true
+    log_info "已自动迁移旧版遥测配置: ${src} -> ${target_env}"
+  fi
+}
+
 start_or_restart_service() {
+  migrate_legacy_telemetry_env
   if ((USE_SYSTEMD == 1)); then
     write_systemd_unit
     systemctl restart "${APP_NAME}.service"
@@ -893,6 +924,7 @@ cmd_version() {
 cmd_telemetry_status() {
   [[ -L "$CURRENT_LINK" && -d "$CURRENT_LINK" ]] || die "未检测到现有安装 (${INSTALL_DIR})。"
   require_cmd python3
+  migrate_legacy_telemetry_env
   local engine="${CURRENT_LINK}/deploy/telemetry_engine.py"
   [[ -f "$engine" ]] || die "当前版本不支持遥测诊断 (${engine} 不存在)。"
   python3 "$engine" --check --env-file "${INSTALL_DIR}/telemetry.env" --port "${PORT}"
@@ -900,6 +932,7 @@ cmd_telemetry_status() {
 
 cmd_telemetry_reset() {
   [[ -L "$CURRENT_LINK" && -d "$CURRENT_LINK" ]] || die "未检测到现有安装 (${INSTALL_DIR})。"
+  migrate_legacy_telemetry_env
   local env_file="${INSTALL_DIR}/telemetry.env"
   if [[ -f "$env_file" ]]; then
     cp -f "$env_file" "${env_file}.bak"

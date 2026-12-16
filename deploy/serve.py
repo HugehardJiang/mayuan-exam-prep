@@ -28,6 +28,7 @@ from telemetry_engine import (
     is_setup_locked,
     load_env_file,
     load_question_catalog,
+    migrate_legacy_release_env,
     resolve_telemetry_env_path,
     test_mysql_connection,
     test_redis_connection,
@@ -970,6 +971,10 @@ def build_telemetry_service(
     serve_dir: Path | None,
 ) -> tuple[TelemetryService | None, Path]:
     env_path = resolve_telemetry_env_path(serve_dir)
+    migrated = migrate_legacy_release_env(env_path)
+    if migrated is not None:
+        sys.stdout.write(f"[telemetry] migrated legacy config {migrated} -> {env_path}\n")
+        sys.stdout.flush()
     script_dir = Path(__file__).resolve().parent
     for env_cand in (
         env_path,
@@ -1080,9 +1085,15 @@ def main(argv: list[str] | None = None) -> int:
             sys.stderr.write(f"Error: index.html not found in {serve_dir}\n")
             return 1
 
-    # Load env early to detect TELEMETRY_WORKERS if --workers omitted
+    # Load canonical env (and auto-migrate legacy release env) early to detect TELEMETRY_WORKERS
+    env_path = resolve_telemetry_env_path(serve_dir)
+    migrated = migrate_legacy_release_env(env_path)
+    if migrated is not None:
+        sys.stdout.write(f"[telemetry] migrated legacy config {migrated} -> {env_path}\n")
+        sys.stdout.flush()
     script_dir = Path(__file__).resolve().parent
     for env_cand in (
+        env_path,
         script_dir.parent / "telemetry.env",
         script_dir.parent.parent / "telemetry.env",
         script_dir / "telemetry.env",

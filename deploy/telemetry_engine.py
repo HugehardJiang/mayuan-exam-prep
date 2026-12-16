@@ -140,9 +140,56 @@ def resolve_telemetry_env_path(serve_dir: Path | None = None) -> Path:
     explicit = os.environ.get("TELEMETRY_ENV_FILE", "").strip()
     if explicit:
         return Path(explicit).expanduser()
-    if serve_dir is not None:
-        return serve_dir.parent / "telemetry.env"
-    return Path(__file__).resolve().parent.parent / "telemetry.env"
+    base_dir = serve_dir.resolve().parent if serve_dir is not None else Path(__file__).resolve().parent.parent
+    if base_dir.parent.name == "releases":
+        return base_dir.parent.parent / "telemetry.env"
+    return base_dir / "telemetry.env"
+
+
+def migrate_legacy_release_env(env_path: Path) -> Path | None:
+    """Move a telemetry.env mistakenly created under releases/<ver>/ to install root."""
+    if env_path.is_file():
+        return None
+    install_dir = env_path.parent
+    candidates: list[Path] = []
+    seen_real: set[Path] = set()
+
+    def _collect(candidate: Path) -> None:
+        try:
+            if candidate.is_file():
+                resolved = candidate.resolve()
+                if resolved not in seen_real and resolved != env_path.resolve():
+                    seen_real.add(resolved)
+                    candidates.append(candidate)
+        except OSError:
+            pass
+
+    releases_dir = install_dir / "releases"
+    if releases_dir.is_dir():
+        for p in releases_dir.glob("*/telemetry.env"):
+            _collect(p)
+    _collect(install_dir / "current" / "telemetry.env")
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    src = candidates[0]
+    try:
+        content = src.read_bytes()
+        env_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = env_path.with_suffix(".env.migrating")
+        tmp_path.write_bytes(content)
+        os.chmod(tmp_path, 0o600)
+        os.replace(tmp_path, env_path)
+        os.chmod(env_path, 0o600)
+        try:
+            src.unlink()
+        except OSError:
+            pass
+        return src
+    except OSError:
+        return None
 
 
 def is_setup_locked(env_path: Path) -> bool:
@@ -1652,6 +1699,7 @@ async def run_cli_status_check(
     port: int | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Inspect telemetry.env, verify live Redis/MySQL connectivity, and query local service."""
+    migrated_from = migrate_legacy_release_env(env_path)
     env_exists = env_path.is_file()
     env_data = parse_env_dict(env_path) if env_exists else {}
     enabled = env_data.get("TELEMETRY_ENABLED", "").lower() in ("1", "true", "yes", "on")
@@ -1716,6 +1764,7 @@ async def run_cli_status_check(
     report: dict[str, Any] = {
         "envFile": str(env_path),
         "envExists": env_exists,
+        "migratedFrom": str(migrated_from) if migrated_from else None,
         "enabled": enabled,
         "setupLocked": locked,
         "redis": (
@@ -1754,6 +1803,8 @@ def _cli_main(argv: list[str] | None = None) -> int:
     print("  马原备考通 · 遥测数据库连接诊断")
     print("==========================================")
     print(f"配置文件: {report['envFile']} ({'已存在' if report['envExists'] else '未生成'})")
+    if report.get("migratedFrom"):
+        print(f"自动迁移: {report['migratedFrom']} -> {report['envFile']}")
     print(f"遥测状态: {'已启用' if report['enabled'] else '未启用'} | 向导锁定: {'已锁定' if report['setupLocked'] else '未锁定 (Web可配置)'}")
     r_info = report["redis"]
     if r_info.get("configured", True) and "host" in r_info:

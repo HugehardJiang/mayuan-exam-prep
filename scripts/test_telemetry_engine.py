@@ -502,6 +502,37 @@ class TelemetrySetupAndCliTests(unittest.TestCase):
 
         asyncio.run(run_flow())
 
+    def test_resolve_path_and_migrate_legacy_release_env(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            install_dir = Path(td) / "mayuan-exam-prep"
+            release_dist = install_dir / "releases" / "v2.1.0" / "dist"
+            release_dist.mkdir(parents=True, exist_ok=True)
+            legacy_env = install_dir / "releases" / "v2.1.0" / "telemetry.env"
+            legacy_env.write_text(
+                "TELEMETRY_ENABLED=1\nTELEMETRY_SETUP_LOCKED=1\nREDIS_HOST=127.0.0.1\nREDIS_PORT=1\n",
+                encoding="utf-8",
+            )
+
+            resolved = te.resolve_telemetry_env_path(release_dist)
+            self.assertEqual(resolved.resolve(), (install_dir / "telemetry.env").resolve())
+
+            migrated_from = te.migrate_legacy_release_env(resolved)
+            self.assertIsNotNone(migrated_from)
+            self.assertTrue(resolved.is_file())
+            self.assertFalse(legacy_env.exists())
+            self.assertEqual(stat.S_IMODE(resolved.stat().st_mode), 0o600)
+
+            # Second call is a safe no-op
+            self.assertIsNone(te.migrate_legacy_release_env(resolved))
+
+            # Verify explicit TELEMETRY_ENV_FILE overrides default resolution
+            custom = Path(td) / "custom.env"
+            os.environ["TELEMETRY_ENV_FILE"] = str(custom)
+            try:
+                self.assertEqual(te.resolve_telemetry_env_path(release_dist), custom)
+            finally:
+                os.environ.pop("TELEMETRY_ENV_FILE", None)
+
 
 if __name__ == "__main__":
     unittest.main()
