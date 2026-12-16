@@ -621,10 +621,13 @@ install_self_cli() {
     real_src="$(resolve_realpath "$source_script")"
     real_dst="$(resolve_realpath "$BIN_SCRIPT")"
     if [[ "$real_src" != "$real_dst" ]]; then
-      cp -f "$source_script" "$BIN_SCRIPT"
+      local tmp_bin="${BIN_SCRIPT}.tmp.$$"
+      cp -f "$source_script" "$tmp_bin"
+      chmod 755 "$tmp_bin"
+      mv -f "$tmp_bin" "$BIN_SCRIPT"
     fi
   fi
-  chmod 755 "$BIN_SCRIPT"
+  [[ -f "$BIN_SCRIPT" ]] && chmod 755 "$BIN_SCRIPT"
 
   if [[ -n "$CLI_LINK" ]]; then
     mkdir -p "$(dirname "$CLI_LINK")"
@@ -983,4 +986,7 @@ main() {
   esac
 }
 
-main "$@"
+{
+  main "$@"
+  exit $?
+}
