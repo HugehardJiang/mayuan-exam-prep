@@ -75,7 +75,37 @@ class DataIntegrityTests(unittest.TestCase):
 
         for sec_id, sec_note in notes_sections.items():
             self.assertTrue(sec_note.get("title"), f"Missing title in {sec_id}")
-            self.assertTrue(sec_note.get("points"), f"Missing points in {sec_id}")
+            points = sec_note.get("points")
+            self.assertTrue(points, f"Missing points in {sec_id}")
+            seen_point_ids: set[str] = set()
+            for pt in points:
+                pid = pt["id"]
+                self.assertNotIn(pid, seen_point_ids, f"Duplicate point id {pid}")
+                seen_point_ids.add(pid)
+                content = pt.get("content", "")
+                self.assertEqual(
+                    content.count("{{"),
+                    content.count("}}"),
+                    f"Unbalanced cloze braces in {pid}",
+                )
+
+    def test_questions_have_explanations_and_valid_note_point_ids(self) -> None:
+        q_data = json.loads((SRC_DATA / "questions.json").read_text(encoding="utf-8"))
+        n_data = json.loads((SRC_DATA / "knowledge_notes.json").read_text(encoding="utf-8"))
+        valid_ids_by_sec = {
+            sec_id: {pt["id"] for pt in sec_note["points"]}
+            for sec_id, sec_note in n_data["sections"].items()
+        }
+
+        for q in q_data["questions"]:
+            qid = q["id"]
+            sid = q["sectionId"]
+            expl = (q.get("explanation") or "").strip()
+            self.assertGreaterEqual(len(expl), 20, f"Missing/too-short explanation on {qid}")
+            npids = q.get("notePointIds") or []
+            self.assertTrue(1 <= len(npids) <= 2, f"Invalid notePointIds count on {qid}: {npids}")
+            for pid in npids:
+                self.assertIn(pid, valid_ids_by_sec[sid], f"Invalid notePointId {pid} on {qid} ({sid})")
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ export interface Question {
   subTopic?: string;
   explanation?: string;
   answerNote?: string;
+  notePointIds?: string[];
   mergedBankNames?: string[];
 }
 

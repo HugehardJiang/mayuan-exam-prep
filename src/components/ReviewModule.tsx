@@ -417,6 +417,14 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
                             <p className="mt-1.5 text-xs font-medium text-emerald-600 tabular-nums dark:text-emerald-400">
                               参考答案：{q.answerStr}
                             </p>
+                            {q.explanation && (
+                              <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                                <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                                  解析：
+                                </span>
+                                {q.explanation}
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1.5">
@@ -634,6 +642,14 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
                           <p className="mt-1.5 text-xs font-medium text-emerald-600 tabular-nums dark:text-emerald-400">
                             参考答案：{q.answerStr}
                           </p>
+                          {q.explanation && (
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                              <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                                解析：
+                              </span>
+                              {q.explanation}
+                            </p>
+                          )}
                         </div>
                         <Button
                           variant="ghost"

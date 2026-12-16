@@ -1,9 +1,9 @@
-import { ArrowUpRight, BookOpen, ChevronDown, ChevronUp, Info } from 'lucide-react';
+import { ArrowUpRight, BookOpen, ChevronDown, ChevronUp, Info, Lightbulb } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import type { Question, SectionNote } from '../../types';
 import { gradeMultipleChoice } from '../../utils/examGenerator';
 import { parseClozeSegments } from '../../utils/notesLoader';
-import { findRelevantNotePoints } from '../../utils/questionUtils';
+import { getMatchedNotePoints } from '../../utils/questionUtils';
 import { Badge, Button, InlineAlert } from '../bui';
 
 export interface GradedState {
@@ -40,7 +40,7 @@ export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
 
   const relevantPoints = useMemo(() => {
     if (!sectionNote) return [];
-    return findRelevantNotePoints(question, sectionNote);
+    return getMatchedNotePoints(question, sectionNote);
   }, [question, sectionNote]);
 
   const formatSelectedDisplay = (keys: string[]) => {
@@ -147,9 +147,14 @@ export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
         )}
 
         {question.explanation && (
-          <div className="flex items-start gap-1.5 border-t border-zinc-200/70 pt-2 dark:border-zinc-800/80">
-            <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-zinc-500" />
-            <span>原题说明：{question.explanation}</span>
+          <div className="rounded-xl border border-zinc-200/80 bg-white/75 px-3.5 py-2.5 dark:border-zinc-800/80 dark:bg-zinc-950/60">
+            <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              <Lightbulb aria-hidden="true" className="size-3.5 text-amber-500" />
+              <span>题目解析</span>
+            </div>
+            <p className="text-[13px] leading-6 text-zinc-700 dark:text-zinc-300">
+              {question.explanation}
+            </p>
           </div>
         )}
 
@@ -168,7 +173,7 @@ export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
 
         {showNoteDrawer && relevantPoints.length > 0 && (
           <div className="bui-enter space-y-2.5 rounded-xl border border-zinc-200 bg-white p-3.5 text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
-            {relevantPoints.slice(0, 2).map((pt) => (
+            {relevantPoints.map((pt) => (
               <div key={pt.id}>
                 <div className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
                   {pt.heading}

@@ -6,6 +6,7 @@ import {
   computeWeakSections,
   dedupeStudyQuestions,
   findRelevantNotePoints,
+  getMatchedNotePoints,
   searchQuestions,
 } from '../questionUtils';
 
@@ -97,5 +98,31 @@ describe('findRelevantNotePoints', () => {
 
     const ranked = findRelevantNotePoints(sampleQ!, secNote);
     expect(ranked).toHaveLength(secNote.points.length);
+  });
+
+  it('prioritizes explicit notePointIds in getMatchedNotePoints and covers every bundled question', () => {
+    for (const q of bank.questions) {
+      expect(q.explanation?.trim().length ?? 0).toBeGreaterThanOrEqual(20);
+      expect(q.notePointIds?.length ?? 0).toBeGreaterThanOrEqual(1);
+      const secNote = notes.sections[q.sectionId];
+      const matched = getMatchedNotePoints(q, secNote);
+      expect(matched.length).toBeGreaterThanOrEqual(1);
+      expect(matched.map((m) => m.id)).toEqual(q.notePointIds);
+    }
+  });
+
+  it('falls back gracefully on custom notes without matching notePointIds', () => {
+    const sampleQ = bank.questions[0];
+    const customSecNote = {
+      sectionId: sampleQ.sectionId,
+      title: '自定义笔记',
+      overview: '概览',
+      points: [
+        { id: 'custom-1', heading: '无关考点', content: '完全不重合的占位文字' },
+        { id: 'custom-2', heading: sampleQ.stem.slice(0, 8), content: sampleQ.stem },
+      ],
+    };
+    const matched = getMatchedNotePoints(sampleQ, customSecNote);
+    expect(matched[0].id).toBe('custom-2');
   });
 });

@@ -157,16 +157,65 @@ function extractBigrams(text: string): Set<string> {
 }
 
 /**
- * Rank a section's NotePoints by CJK bigram overlap with question stem + options.
+ * Rank a section's NotePoints with explicit `question.notePointIds` first,
+ * followed by CJK bigram overlap with question stem + options + explanation.
  */
 export function findRelevantNotePoints(
   question: Question,
   sectionNote: SectionNote | undefined,
 ): NotePoint[] {
   if (!sectionNote || sectionNote.points.length === 0) return [];
-  const qText = `${question.stem} ${question.options.map((o) => o.text).join(' ')}`;
+
+  const explicitIds = question.notePointIds ?? [];
+  const explicitRank = new Map<string, number>();
+  explicitIds.forEach((id, i) => explicitRank.set(id, i));
+
+  const qText = `${question.stem} ${question.options.map((o) => o.text).join(' ')} ${question.explanation ?? ''}`;
   const qGrams = extractBigrams(qText);
 
+  const scored = sectionNote.points.map((pt, idx) => {
+    const rank = explicitRank.get(pt.id);
+    if (rank !== undefined) {
+      return { pt, idx, explicitOrder: rank, overlap: Number.MAX_SAFE_INTEGER };
+    }
+    const ptGrams = extractBigrams(`${pt.heading} ${pt.content}`);
+    let overlap = 0;
+    for (const g of ptGrams) {
+      if (qGrams.has(g)) overlap += 1;
+    }
+    return { pt, idx, explicitOrder: Number.MAX_SAFE_INTEGER, overlap };
+  });
+
+  scored.sort((a, b) => {
+    if (a.explicitOrder !== b.explicitOrder) return a.explicitOrder - b.explicitOrder;
+    if (b.overlap !== a.overlap) return b.overlap - a.overlap;
+    return a.idx - b.idx;
+  });
+
+  return scored.map((s) => s.pt);
+}
+
+/**
+ * Return the exact knowledge points covering this question:
+ * uses explicit `notePointIds` when present in `sectionNote`, otherwise falls
+ * back to positive-overlap bigram matches (up to 2) for custom imported notes.
+ */
+export function getMatchedNotePoints(
+  question: Question,
+  sectionNote: SectionNote | undefined,
+): NotePoint[] {
+  if (!sectionNote || sectionNote.points.length === 0) return [];
+
+  if (question.notePointIds && question.notePointIds.length > 0) {
+    const byId = new Map(sectionNote.points.map((pt) => [pt.id, pt]));
+    const exact = question.notePointIds
+      .map((id) => byId.get(id))
+      .filter((pt): pt is NotePoint => Boolean(pt));
+    if (exact.length > 0) return exact;
+  }
+
+  const qText = `${question.stem} ${question.options.map((o) => o.text).join(' ')} ${question.explanation ?? ''}`;
+  const qGrams = extractBigrams(qText);
   const scored = sectionNote.points.map((pt, idx) => {
     const ptGrams = extractBigrams(`${pt.heading} ${pt.content}`);
     let overlap = 0;
@@ -175,13 +224,10 @@ export function findRelevantNotePoints(
     }
     return { pt, idx, overlap };
   });
+  scored.sort((a, b) => (b.overlap !== a.overlap ? b.overlap - a.overlap : a.idx - b.idx));
 
-  scored.sort((a, b) => {
-    if (b.overlap !== a.overlap) return b.overlap - a.overlap;
-    return a.idx - b.idx;
-  });
-
-  return scored.map((s) => s.pt);
+  const positive = scored.filter((s) => s.overlap > 0).slice(0, 2);
+  return positive.length > 0 ? positive.map((s) => s.pt) : [scored[0].pt];
 }
 
 /**

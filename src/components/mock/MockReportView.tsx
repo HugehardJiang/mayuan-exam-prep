@@ -316,6 +316,25 @@ export const MockReportView: React.FC<MockReportViewProps> = ({
                     <p className="text-sm leading-relaxed font-medium text-zinc-950 dark:text-zinc-50">
                       {q.stem}
                     </p>
+
+                    {q.type !== 'judge' && q.options.length > 0 && (
+                      <p className="mt-1.5 text-xs text-emerald-700 dark:text-emerald-300">
+                        <span className="font-semibold">正确项：</span>
+                        {q.options
+                          .filter((o) => q.answer.includes(o.key))
+                          .map((o) => `${o.key}.${o.text}`)
+                          .join('；')}
+                      </p>
+                    )}
+
+                    {q.explanation && (
+                      <div className="mt-2.5 rounded-lg border border-zinc-200/80 bg-white/80 px-3 py-2 text-xs leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
+                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                          题目解析：
+                        </span>
+                        {q.explanation}
+                      </div>
+                    )}
                   </div>
                 );
               })}
