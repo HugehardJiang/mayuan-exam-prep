@@ -129,11 +129,15 @@ def package_release(dist_dir: Path, out_dir: Path, version: str) -> None:
         raise FileNotFoundError(f"未找到 {dist_dir / 'index.html'}，请先运行 npm run build")
 
     serve_py = ROOT_DIR / "deploy" / "serve.py"
+    telemetry_py = ROOT_DIR / "deploy" / "telemetry_engine.py"
+    telemetry_sql = ROOT_DIR / "deploy" / "telemetry_schema.sql"
+    telemetry_env = ROOT_DIR / "deploy" / "telemetry.env.example"
+    baota_conf = ROOT_DIR / "deploy" / "baota-proxy.conf"
     install_sh = ROOT_DIR / "deploy" / "install.sh"
     license_file = ROOT_DIR / "LICENSE"
     readme_file = ROOT_DIR / "README.md"
 
-    for required in (serve_py, install_sh, license_file, readme_file):
+    for required in (serve_py, telemetry_py, telemetry_sql, telemetry_env, baota_conf, install_sh, license_file, readme_file):
         if not required.is_file():
             raise FileNotFoundError(f"Missing required release file: {required}")
 
@@ -160,6 +164,10 @@ def package_release(dist_dir: Path, out_dir: Path, version: str) -> None:
             add_tar(f"dist/{rel}", p.read_bytes(), 0o644)
 
         add_tar("deploy/serve.py", read_lf_bytes(serve_py), 0o755)
+        add_tar("deploy/telemetry_engine.py", read_lf_bytes(telemetry_py), 0o755)
+        add_tar("deploy/telemetry_schema.sql", read_lf_bytes(telemetry_sql), 0o644)
+        add_tar("deploy/telemetry.env.example", read_lf_bytes(telemetry_env), 0o644)
+        add_tar("deploy/baota-proxy.conf", read_lf_bytes(baota_conf), 0o644)
         add_tar("deploy/install.sh", read_lf_bytes(install_sh), 0o755)
         add_tar("VERSION", f"{ver_tag}\n".encode("utf-8"), 0o644)
         add_tar("LICENSE", read_lf_bytes(license_file), 0o644)

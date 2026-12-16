@@ -2,7 +2,13 @@ import { ArrowLeft, ArrowRight, Clock, Flag, Send } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FOCUS_RING, enterStyle } from '../lib/motion';
 import { cn } from '../lib/utils';
-import type { ChapterMeta, MockExamItemResult, MockExamRecord, Question } from '../types';
+import type {
+  ChapterMeta,
+  MockExamItemResult,
+  MockExamRecord,
+  Question,
+  TelemetryAnswerMeta,
+} from '../types';
 import {
   MOCK_DURATION_SECONDS,
   type MockExamSource,
@@ -35,12 +41,21 @@ interface MockExamModuleProps {
   soundEnabled: boolean;
   onCelebrate: () => void;
   onFinishExam: (record: MockExamRecord) => void;
+  onTelemetryAnswers?: (items: TelemetryAnswerMeta[]) => void;
 }
 
 type ExamPhase = 'lobby' | 'running' | 'report';
 
 export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
-  ({ chapters, questions, examHistory, soundEnabled, onCelebrate, onFinishExam }) => {
+  ({
+    chapters,
+    questions,
+    examHistory,
+    soundEnabled,
+    onCelebrate,
+    onFinishExam,
+    onTelemetryAnswers,
+  }) => {
     const [phase, setPhase] = useState<ExamPhase>('lobby');
     const [examSource, setExamSource] = useState<MockExamSource>('1jikao');
     const [examQuestions, setExamQuestions] = useState<Question[]>([]);
@@ -65,6 +80,12 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
       examSource,
     });
 
+    const activeQuestionIdRef = useRef<string | null>(null);
+    const activeStartedAtMsRef = useRef<number>(0);
+    const timeSpentMsRef = useRef<Record<string, number>>({});
+    const optionChangedCountRef = useRef<Record<string, number>>({});
+    const tabHiddenRef = useRef<Record<string, boolean>>({});
+
     useEffect(() => {
       latestStateRef.current = {
         examQuestions,
@@ -75,6 +96,30 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
         examSource,
       };
     }, [examQuestions, answers, flagged, timeSpentMap, remainingSec, examSource]);
+
+    useEffect(() => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const prevId = activeQuestionIdRef.current;
+      if (prevId && activeStartedAtMsRef.current > 0) {
+        timeSpentMsRef.current[prevId] =
+          (timeSpentMsRef.current[prevId] ?? 0) + Math.max(0, now - activeStartedAtMsRef.current);
+      }
+      const curId = phase === 'running' ? (examQuestions[currentIndex]?.id ?? null) : null;
+      activeQuestionIdRef.current = curId;
+      activeStartedAtMsRef.current = curId ? now : 0;
+    }, [phase, currentIndex, examQuestions]);
+
+    useEffect(() => {
+      if (phase !== 'running' || typeof document === 'undefined') return;
+      const onVis = () => {
+        const curId = activeQuestionIdRef.current;
+        if (document.visibilityState === 'hidden' && curId) {
+          tabHiddenRef.current[curId] = true;
+        }
+      };
+      document.addEventListener('visibilitychange', onVis);
+      return () => document.removeEventListener('visibilitychange', onVis);
+    }, [phase]);
 
     const finalizeExam = useCallback(() => {
       const {
@@ -136,11 +181,34 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
         items,
       };
 
+      const curId = activeQuestionIdRef.current;
+      if (curId && activeStartedAtMsRef.current > 0) {
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        timeSpentMsRef.current[curId] =
+          (timeSpentMsRef.current[curId] ?? 0) + Math.max(0, now - activeStartedAtMsRef.current);
+        activeStartedAtMsRef.current = 0;
+      }
+
+      const telemetryItems: TelemetryAnswerMeta[] = items
+        .filter((it) => it.userAnswer.length > 0)
+        .map((it) => ({
+          questionId: it.questionId,
+          selected: it.userAnswer,
+          durationMs: Math.round(timeSpentMsRef.current[it.questionId] ?? it.timeSpentSec * 1000),
+          attemptNumber: 1,
+          source: 'exam',
+          optionChangedCount: optionChangedCountRef.current[it.questionId] ?? 0,
+          tabHidden: Boolean(tabHiddenRef.current[it.questionId]),
+        }));
+
       setConfirmSubmitOpen(false);
       setActiveReport(record);
       setReportQuestions(qs);
       setPhase('report');
       onFinishExam(record);
+      if (telemetryItems.length > 0) {
+        onTelemetryAnswers?.(telemetryItems);
+      }
 
       if (score >= 80) {
         playMilestoneSound(soundEnabled);
@@ -148,7 +216,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
       } else {
         playSoftClick(soundEnabled);
       }
-    }, [chapters, onFinishExam, soundEnabled, onCelebrate]);
+    }, [chapters, onFinishExam, onTelemetryAnswers, soundEnabled, onCelebrate]);
 
     useEffect(() => {
       if (phase !== 'running') return;
@@ -174,6 +242,11 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
 
     const startNewExam = () => {
       const generated = generateMockExam({ chapters, questions }, examSource);
+      timeSpentMsRef.current = {};
+      optionChangedCountRef.current = {};
+      tabHiddenRef.current = {};
+      activeQuestionIdRef.current = null;
+      activeStartedAtMsRef.current = 0;
       setExamQuestions(generated.questions);
       setAnswers({});
       setFlagged({});
@@ -190,6 +263,10 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
       (key: string) => {
         if (!currentQ) return;
         playSoftClick(soundEnabled);
+        if (answers[currentQ.id]?.length) {
+          optionChangedCountRef.current[currentQ.id] =
+            (optionChangedCountRef.current[currentQ.id] ?? 0) + 1;
+        }
         setAnswers((prev) => {
           if (currentQ.type === 'single') {
             return { ...prev, [currentQ.id]: [key] };
@@ -199,7 +276,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
           return { ...prev, [currentQ.id]: next };
         });
       },
-      [currentQ, soundEnabled],
+      [currentQ, answers, soundEnabled],
     );
 
     useEffect(() => {

@@ -4,7 +4,14 @@ import { usePaceTimer } from '../hooks/usePaceTimer';
 import { useSwipeNavigation } from '../hooks/useSwipeNavigation';
 import { FOCUS_RING, FOCUS_RING_INSET } from '../lib/motion';
 import { cn } from '../lib/utils';
-import type { AnswerSource, Question, QuestionRecord, SectionNote } from '../types';
+import type {
+  AnswerSource,
+  Question,
+  QuestionRecord,
+  QuestionTelemetryStat,
+  SectionNote,
+  TelemetryAnswerMeta,
+} from '../types';
 import {
   SINGLE_PACE_LIMIT_SECONDS,
   gradeMultipleChoice,
@@ -22,6 +29,7 @@ interface PracticeViewProps {
   questions: Question[];
   records: Record<string, QuestionRecord>;
   notesMap?: Record<string, SectionNote>;
+  telemetryMap?: Record<string, QuestionTelemetryStat>;
   source: AnswerSource;
   wrongBookMode?: boolean;
   exitLabel?: string;
@@ -34,6 +42,7 @@ interface PracticeViewProps {
   onNextSection?: () => void;
   nextSectionLabel?: string;
   onJumpToNote?: (sectionId: string, pointId?: string) => void;
+  onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
   onRecordAnswer: (
     questionId: string,
     isCorrect: boolean,
@@ -94,6 +103,8 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   questions,
   records,
   notesMap,
+  telemetryMap,
+  source,
   wrongBookMode = false,
   exitLabel = '返回',
   soundEnabled = true,
@@ -105,6 +116,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   onNextSection,
   nextSectionLabel,
   onJumpToNote,
+  onTelemetryAnswer,
   onRecordAnswer,
   onToggleBookmark,
   onExit,
@@ -133,9 +145,24 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
 
   const activeTimerKey = !currentQuestion || currentGraded || finished ? null : currentQuestion.id;
   const elapsedSecRef = useRef(0);
+  const shownAtMsRef = useRef<number>(0);
+  const optionChangedCountRef = useRef(0);
+  const tabHiddenRef = useRef(false);
 
   useEffect(() => {
     elapsedSecRef.current = 0;
+    shownAtMsRef.current = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    optionChangedCountRef.current = 0;
+    tabHiddenRef.current = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  }, [activeTimerKey]);
+
+  useEffect(() => {
+    if (!activeTimerKey || typeof document === 'undefined') return;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') tabHiddenRef.current = true;
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, [activeTimerKey]);
 
   useEffect(() => {
@@ -228,9 +255,23 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
     (optionKey: string) => {
       if (!currentQuestion || currentQuestion.type === 'multiple' || currentGraded) return;
       const spentSec = elapsedSecRef.current;
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const durationMs =
+        shownAtMsRef.current > 0
+          ? Math.max(0, Math.round(nowMs - shownAtMsRef.current))
+          : spentSec * 1000;
       const correct = isSingleCorrect(optionKey, currentQuestion.answer);
       const nextCombo = correct ? combo + 1 : 0;
       const outcome = onRecordAnswer(currentQuestion.id, correct, spentSec, nextCombo);
+      onTelemetryAnswer?.({
+        questionId: currentQuestion.id,
+        selected: [optionKey],
+        durationMs,
+        attemptNumber: outcome.record.attempts,
+        source,
+        optionChangedCount: optionChangedCountRef.current,
+        tabHidden: tabHiddenRef.current,
+      });
       handleGradeFeedback(correct, outcome.removedFromWrongBook, true);
       setGradedMap((prev) => ({
         ...prev,
@@ -242,13 +283,22 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
         },
       }));
     },
-    [currentQuestion, currentGraded, combo, onRecordAnswer, handleGradeFeedback],
+    [
+      currentQuestion,
+      currentGraded,
+      combo,
+      onRecordAnswer,
+      onTelemetryAnswer,
+      source,
+      handleGradeFeedback,
+    ],
   );
 
   const toggleMultiOption = useCallback(
     (optionKey: string) => {
       if (!currentQuestion || currentQuestion.type !== 'multiple' || currentGraded) return;
       const qid = currentQuestion.id;
+      optionChangedCountRef.current += 1;
       setDraftMultiById((prev) => {
         const cur = prev[qid] ?? [];
         const next = cur.includes(optionKey)
@@ -264,20 +314,44 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
     if (!currentQuestion || currentQuestion.type !== 'multiple' || currentGraded) return;
     if (draftMulti.length === 0) return;
     const spentSec = elapsedSecRef.current;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const durationMs =
+      shownAtMsRef.current > 0
+        ? Math.max(0, Math.round(nowMs - shownAtMsRef.current))
+        : spentSec * 1000;
+    const selectedSorted = [...draftMulti].sort();
     const result = gradeMultipleChoice(draftMulti, currentQuestion.answer);
     const nextCombo = result.isCorrect ? combo + 1 : 0;
     const outcome = onRecordAnswer(currentQuestion.id, result.isCorrect, spentSec, nextCombo);
+    onTelemetryAnswer?.({
+      questionId: currentQuestion.id,
+      selected: selectedSorted,
+      durationMs,
+      attemptNumber: outcome.record.attempts,
+      source,
+      optionChangedCount: optionChangedCountRef.current,
+      tabHidden: tabHiddenRef.current,
+    });
     handleGradeFeedback(result.isCorrect, outcome.removedFromWrongBook, false);
     setGradedMap((prev) => ({
       ...prev,
       [currentQuestion.id]: {
-        selected: [...draftMulti].sort(),
+        selected: selectedSorted,
         isCorrect: result.isCorrect,
         durationSec: spentSec,
         removedFromWrongBook: outcome.removedFromWrongBook,
       },
     }));
-  }, [currentQuestion, currentGraded, draftMulti, combo, onRecordAnswer, handleGradeFeedback]);
+  }, [
+    currentQuestion,
+    currentGraded,
+    draftMulti,
+    combo,
+    onRecordAnswer,
+    onTelemetryAnswer,
+    source,
+    handleGradeFeedback,
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -697,6 +771,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
               question={currentQuestion}
               graded={currentGraded}
               sectionNote={sectionNote}
+              telemetryStat={telemetryMap?.[currentQuestion.id]}
               onJumpToNote={onJumpToNote}
             />
           )}

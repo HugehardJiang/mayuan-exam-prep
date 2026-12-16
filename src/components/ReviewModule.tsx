@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Bookmark,
   Brain,
   CheckCircle2,
@@ -11,7 +12,15 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { FOCUS_RING, enterStyle } from '../lib/motion';
 import { cn } from '../lib/utils';
-import type { BankMeta, ChapterMeta, Question, QuestionRecord, SectionNote } from '../types';
+import type {
+  BankMeta,
+  ChapterMeta,
+  Question,
+  QuestionRecord,
+  QuestionTelemetryStat,
+  SectionNote,
+  TelemetryAnswerMeta,
+} from '../types';
 import { shuffleArray } from '../utils/examGenerator';
 import { computeWeakSections } from '../utils/questionUtils';
 import { isDueForEbbinghaus } from '../utils/storage';
@@ -23,6 +32,7 @@ interface ReviewModuleProps {
   chapters: ChapterMeta[];
   questions: Question[];
   notesMap: Record<string, SectionNote>;
+  telemetryMap?: Record<string, QuestionTelemetryStat>;
   records: Record<string, QuestionRecord>;
   soundEnabled: boolean;
   autoAdvance: boolean;
@@ -34,6 +44,7 @@ interface ReviewModuleProps {
     durationSec: number,
     comboAfterAnswer?: number,
   ) => { removedFromWrongBook: boolean; record: QuestionRecord };
+  onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
   onToggleBookmark: (questionId: string) => void;
   onRemoveFromWrongBook: (questionId: string) => void;
   rightRail?: React.ReactNode;
@@ -48,12 +59,14 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
     chapters,
     questions,
     notesMap,
+    telemetryMap,
     records,
     soundEnabled,
     autoAdvance,
     onToggleAutoAdvance,
     onCelebrate,
     onRecordAnswer,
+    onTelemetryAnswer,
     onToggleBookmark,
     onRemoveFromWrongBook,
     rightRail,
@@ -66,7 +79,7 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
     const [drillSession, setDrillSession] = useState<{
       title: string;
       wrongBookMode: boolean;
-      source: 'wrong_book' | 'ebbinghaus' | 'multi_drill' | 'judge_drill' | 'bookmark';
+      source: 'practice' | 'wrong_book' | 'ebbinghaus' | 'multi_drill' | 'judge_drill' | 'bookmark';
       questions: Question[];
     } | null>(null);
 
@@ -119,6 +132,19 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
 
     const judgePool = useMemo(() => questions.filter((q) => q.type === 'judge'), [questions]);
 
+    const hardestTelemetryPool = useMemo(() => {
+      if (!telemetryMap) return [];
+      return questions
+        .filter((q) => Boolean(telemetryMap[q.id]))
+        .sort((a, b) => {
+          const sa = telemetryMap[a.id]!;
+          const sb = telemetryMap[b.id]!;
+          if (sa.accuracy !== sb.accuracy) return sa.accuracy - sb.accuracy;
+          return sb.n - sa.n;
+        })
+        .slice(0, 50);
+    }, [questions, telemetryMap]);
+
     const bookmarkedQuestions = useMemo(
       () => questions.filter((q) => records[q.id]?.bookmarked),
       [questions, records],
@@ -138,6 +164,7 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
             questions={drillSession.questions}
             records={records}
             notesMap={notesMap}
+            telemetryMap={telemetryMap}
             source={drillSession.source}
             wrongBookMode={drillSession.wrongBookMode}
             soundEnabled={soundEnabled}
@@ -145,6 +172,7 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
             onToggleAutoAdvance={onToggleAutoAdvance}
             onCelebrate={onCelebrate}
             onRecordAnswer={onRecordAnswer}
+            onTelemetryAnswer={onTelemetryAnswer}
             onToggleBookmark={onToggleBookmark}
             onExit={() => {
               setDrillSession(null);
@@ -577,6 +605,66 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
                     </Button>
                   </div>
                 </Card>
+
+                {hardestTelemetryPool.length >= 5 && (
+                  <Card
+                    radius="2xl"
+                    className="bui-enter flex flex-col justify-between p-6 md:col-span-2"
+                    style={enterStyle(3)}
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <BarChart3
+                            aria-hidden="true"
+                            className="size-4 text-rose-600 dark:text-rose-400"
+                          />
+                          <h3 className="text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                            全站高频易错榜
+                          </h3>
+                        </div>
+                        <Badge variant="danger" size="sm">
+                          Top {hardestTelemetryPool.length} 题
+                        </Badge>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                        基于真实首答数据并经贝叶斯平滑与作答效度过滤，筛选全站正确率最低的高危易错题（按低正确率排序）。
+                      </p>
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          setDrillSession({
+                            title: '全站高频易错榜专练',
+                            wrongBookMode: false,
+                            source: 'practice',
+                            questions: [...hardestTelemetryPool],
+                          })
+                        }
+                      >
+                        <Play aria-hidden="true" className="size-3.5 fill-current" />
+                        <span>按最易错开刷 ({hardestTelemetryPool.length})</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setDrillSession({
+                            title: '全站易错榜随机突击',
+                            wrongBookMode: false,
+                            source: 'practice',
+                            questions: shuffleArray(hardestTelemetryPool),
+                          })
+                        }
+                      >
+                        <Shuffle aria-hidden="true" className="size-3.5" />
+                        <span>随机开刷</span>
+                      </Button>
+                    </div>
+                  </Card>
+                )}
               </div>
             )}
 

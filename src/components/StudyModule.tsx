@@ -8,8 +8,10 @@ import type {
   ChapterMeta,
   Question,
   QuestionRecord,
+  QuestionTelemetryStat,
   SectionMeta,
   SectionNote,
+  TelemetryAnswerMeta,
 } from '../types';
 import { shuffleArray } from '../utils/examGenerator';
 import { buildQuickSprintQuestions } from '../utils/questionUtils';
@@ -34,6 +36,7 @@ interface StudyModuleProps {
   questions: Question[];
   allQuestions: Question[];
   notesMap: Record<string, SectionNote>;
+  telemetryMap?: Record<string, QuestionTelemetryStat>;
   records: Record<string, QuestionRecord>;
   dailyStats: DailyStats;
   masteredPoints: Record<string, boolean>;
@@ -61,6 +64,7 @@ interface StudyModuleProps {
     durationSec: number,
     comboAfterAnswer?: number,
   ) => { removedFromWrongBook: boolean; record: QuestionRecord };
+  onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
   onToggleBookmark: (questionId: string) => void;
 }
 
@@ -77,6 +81,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     questions,
     allQuestions,
     notesMap,
+    telemetryMap,
     records,
     dailyStats,
     masteredPoints,
@@ -99,6 +104,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     onExitZenMode,
     rightRail,
     onRecordAnswer,
+    onTelemetryAnswer,
     onToggleBookmark,
   }) => {
     const [filterMode, setFilterMode] = useState<PracticeFilterMode>('all');
@@ -264,6 +270,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
               questions={sprintQuestions}
               records={records}
               notesMap={notesMap}
+              telemetryMap={telemetryMap}
               source="practice"
               soundEnabled={soundEnabled}
               autoAdvance={autoAdvance}
@@ -271,6 +278,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
               onJumpToNote={handleJumpToNote}
               onCelebrate={onCelebrate}
               onRecordAnswer={onRecordAnswer}
+              onTelemetryAnswer={onTelemetryAnswer}
               onToggleBookmark={onToggleBookmark}
               exitLabel="返回章节学习"
               onExit={() => {
@@ -446,6 +454,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     questions={practiceQuestions}
                     records={records}
                     notesMap={notesMap}
+                    telemetryMap={telemetryMap}
                     source="practice"
                     wrongBookMode={filterMode === 'wrong'}
                     soundEnabled={soundEnabled}
@@ -464,6 +473,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                       nextSectionItem ? `下一节：${nextSectionItem.section.title}` : undefined
                     }
                     onRecordAnswer={onRecordAnswer}
+                    onTelemetryAnswer={onTelemetryAnswer}
                     onToggleBookmark={onToggleBookmark}
                     exitLabel="回看笔记"
                     onExit={() => onChangeViewMode('notes')}

@@ -59,7 +59,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === '/healthz') return;
+  if (url.pathname === '/healthz' || url.pathname.startsWith('/api/')) return;
 
   const isNavigate = request.mode === 'navigate';
   const isDynamicJson = url.pathname.startsWith('/data/');

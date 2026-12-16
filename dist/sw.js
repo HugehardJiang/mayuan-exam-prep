@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mayuan-v2.0.8';
+const CACHE_NAME = 'mayuan-v2.1.0';
 const PRECACHE_STATIC_URLS = [
   './favicon.png',
   './logo.png',
@@ -59,7 +59,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === '/healthz') return;
+  if (url.pathname === '/healthz' || url.pathname.startsWith('/api/')) return;
 
   const isNavigate = request.mode === 'navigate';
   const isDynamicJson = url.pathname.startsWith('/data/');

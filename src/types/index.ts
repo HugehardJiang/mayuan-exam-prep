@@ -158,6 +158,38 @@ export interface MockExamRecord {
 export type ActiveTab = 'study' | 'mock' | 'review';
 export type ThemeMode = 'light' | 'dark';
 
+export interface TelemetryTrap {
+  key: string;
+  kind: 'wrong' | 'missed';
+  pct: number;
+}
+
+export interface QuestionTelemetryStat {
+  n: number;
+  accuracy: number;
+  avgSec: number;
+  optionDist: Record<string, number>;
+  topTrap?: TelemetryTrap;
+}
+
+export interface TelemetryStatsPayload {
+  enabled?: boolean;
+  needsSetup?: boolean;
+  generatedAt: number;
+  minSamples: number;
+  questions: Record<string, QuestionTelemetryStat>;
+}
+
+export interface TelemetryAnswerMeta {
+  questionId: string;
+  selected: string[];
+  durationMs: number;
+  attemptNumber: number;
+  source: AnswerSource;
+  optionChangedCount?: number;
+  tabHidden?: boolean;
+}
+
 export interface BackupPayload {
   app: 'mayuan-exam-prep';
   version: number;

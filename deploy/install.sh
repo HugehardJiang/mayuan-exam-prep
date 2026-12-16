@@ -67,6 +67,8 @@ usage() {
   logs                查看服务日志 (-n/--lines <N>, -f/--follow)
   restart             重启服务
   port <PORT>         修改监听端口并重启服务
+  telemetry-status    检查 MySQL / Redis 连通性与遥测运行摘要 (CLI 专用)
+  telemetry-reset     重置并重新开放一次性遥测可视化配置向导 (CLI 专用)
   version             查看当前已安装版本
   uninstall           彻底卸载服务与安装目录
   help                显示本帮助信息
@@ -147,7 +149,7 @@ require_cmd() {
 parse_args() {
   if (($# > 0)) && [[ "$1" != -* ]]; then
     case "$1" in
-      install|update|uninstall|rollback|status|logs|restart|port|version|help)
+      install|update|uninstall|rollback|status|logs|restart|port|telemetry-status|telemetry-reset|version|help)
         COMMAND="$1"
         shift
         ;;
@@ -441,8 +443,11 @@ After=network.target
 [Service]
 Type=simple
 EnvironmentFile=${CONFIG_FILE}
+EnvironmentFile=-${INSTALL_DIR}/telemetry.env
+Environment=TELEMETRY_ENV_FILE=${INSTALL_DIR}/telemetry.env
 WorkingDirectory=${CURRENT_LINK}
 ExecStart=${py_bin} ${CURRENT_LINK}/deploy/serve.py --host \${HOST} --port \${PORT} --dir ${CURRENT_LINK}/dist
+LimitNOFILE=65536
 Restart=on-failure
 RestartSec=3
 StandardOutput=journal
@@ -463,11 +468,19 @@ start_or_restart_service() {
   else
     mkdir -p "$(dirname "$PID_FILE")" "$(dirname "$LOG_FILE")"
     stop_daemon
-    nohup python3 "${CURRENT_LINK}/deploy/serve.py" \
-      --host "$HOST" --port "$PORT" --dir "${CURRENT_LINK}/dist" \
-      </dev/null >>"$LOG_FILE" 2>&1 &
-    local new_pid=$!
-    printf '%s\n' "$new_pid" > "$PID_FILE"
+    (
+      export TELEMETRY_ENV_FILE="${INSTALL_DIR}/telemetry.env"
+      if [[ -f "${INSTALL_DIR}/telemetry.env" ]]; then
+        set -a
+        # shellcheck disable=SC1091
+        source "${INSTALL_DIR}/telemetry.env"
+        set +a
+      fi
+      nohup python3 "${CURRENT_LINK}/deploy/serve.py" \
+        --host "$HOST" --port "$PORT" --dir "${CURRENT_LINK}/dist" \
+        </dev/null >>"$LOG_FILE" 2>&1 &
+      printf '%s\n' "$!" > "$PID_FILE"
+    )
   fi
 }
 
@@ -584,11 +597,13 @@ print_success_summary() {
   echo "防火墙提示: 如通过公网或外部反代访问，请确保已放行 ${PORT}/tcp"
   echo ""
   echo "常用管理命令:"
-  echo "  ${cli_cmd} status      查看状态"
-  echo "  ${cli_cmd} update      一键更新"
-  echo "  ${cli_cmd} port 3000   修改端口"
-  echo "  ${cli_cmd} rollback    回滚上一版本"
-  echo "  ${cli_cmd} uninstall   彻底卸载"
+  echo "  ${cli_cmd} status            查看状态"
+  echo "  ${cli_cmd} telemetry-status  检查 MySQL/Redis 连接状态"
+  echo "  ${cli_cmd} telemetry-reset   重置遥测可视化配置向导"
+  echo "  ${cli_cmd} update            一键更新"
+  echo "  ${cli_cmd} port 3000         修改端口"
+  echo "  ${cli_cmd} rollback          回滚上一版本"
+  echo "  ${cli_cmd} uninstall         彻底卸载"
   echo "=========================================="
 }
 
@@ -692,7 +707,11 @@ deploy_release() {
     printf '%s\n' "$target_ver" > "${release_dir}/VERSION"
   fi
   chmod 755 "${release_dir}/deploy/serve.py"
+  [[ -f "${release_dir}/deploy/telemetry_engine.py" ]] && chmod 755 "${release_dir}/deploy/telemetry_engine.py"
   [[ -f "${release_dir}/deploy/install.sh" ]] && chmod 755 "${release_dir}/deploy/install.sh"
+  if [[ -f "${release_dir}/deploy/telemetry.env.example" ]]; then
+    cp -f "${release_dir}/deploy/telemetry.env.example" "${INSTALL_DIR}/telemetry.env.example"
+  fi
 
   save_config
   flip_current_symlink "$release_dir"
@@ -868,6 +887,34 @@ cmd_version() {
   fi
 }
 
+cmd_telemetry_status() {
+  [[ -L "$CURRENT_LINK" && -d "$CURRENT_LINK" ]] || die "未检测到现有安装 (${INSTALL_DIR})。"
+  require_cmd python3
+  local engine="${CURRENT_LINK}/deploy/telemetry_engine.py"
+  [[ -f "$engine" ]] || die "当前版本不支持遥测诊断 (${engine} 不存在)。"
+  python3 "$engine" --check --env-file "${INSTALL_DIR}/telemetry.env" --port "${PORT}"
+}
+
+cmd_telemetry_reset() {
+  [[ -L "$CURRENT_LINK" && -d "$CURRENT_LINK" ]] || die "未检测到现有安装 (${INSTALL_DIR})。"
+  local env_file="${INSTALL_DIR}/telemetry.env"
+  if [[ -f "$env_file" ]]; then
+    cp -f "$env_file" "${env_file}.bak"
+    chmod 600 "${env_file}.bak"
+    rm -f "$env_file"
+    log_info "已归档旧遥测配置至 ${env_file}.bak 并移除当前锁定配置。"
+  else
+    log_info "未发现现有 ${env_file}，向导入口处于未锁定状态。"
+  fi
+  log_info "正在重启服务以重新开放 Web 图形化配置向导..."
+  start_or_restart_service
+  wait_for_healthy || die "重启后健康检查失败。"
+  echo "=========================================="
+  echo "  遥测配置已重置（Web 一次性向导已重新开放）"
+  echo "  请访问站点并完成 Redis/MySQL 配置；保存后入口将自动永久锁定。"
+  echo "=========================================="
+}
+
 cmd_uninstall() {
   if ((ASSUME_YES == 0)) && [[ -t 0 ]]; then
     printf '确认彻底卸载 %s (%s) 吗? [y/N]: ' "$APP_NAME" "$INSTALL_DIR"
@@ -928,6 +975,8 @@ main() {
     logs) cmd_logs ;;
     restart) cmd_restart ;;
     port) cmd_port ;;
+    telemetry-status) cmd_telemetry_status ;;
+    telemetry-reset) cmd_telemetry_reset ;;
     version) cmd_version ;;
     uninstall) cmd_uninstall ;;
     *) die "未知命令: $COMMAND" ;;

@@ -1,5 +1,5 @@
 import { Download, FileUp, RotateCcw, Save } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { FOCUS_RING } from '../lib/motion';
 import { cn } from '../lib/utils';
 import type {
@@ -24,6 +24,7 @@ import {
   InlineAlert,
   type InlineAlertTone,
   SmoothTabs,
+  SwitchPill,
   buttonVariants,
 } from './bui';
 
@@ -36,6 +37,8 @@ interface BackupModalProps {
   records: Record<string, QuestionRecord>;
   examHistory: MockExamRecord[];
   examDate: string;
+  telemetryEnabled: boolean;
+  onToggleTelemetry: () => void;
   onClose: () => void;
   onRestoreBackup: (payload: BackupPayload) => void;
   onSaveCustomSectionNote: (sectionId: string, note: SectionNote) => void;
@@ -79,6 +82,8 @@ const BackupModalContent: React.FC<Omit<BackupModalProps, 'open' | 'onClose'>> =
   records,
   examHistory,
   examDate,
+  telemetryEnabled,
+  onToggleTelemetry,
   onRestoreBackup,
   onSaveCustomSectionNote,
   onImportNotesJson,
@@ -87,6 +92,7 @@ const BackupModalContent: React.FC<Omit<BackupModalProps, 'open' | 'onClose'>> =
   onNotify,
 }) => {
   const initialSec = initialSectionId || 'ch0-s1';
+  const telemetrySwitchId = useId();
   const [tab, setTab] = useState<'backup' | 'notes'>(initialSectionId ? 'notes' : 'backup');
   const [selectedSecId, setSelectedSecId] = useState<string>(initialSec);
   const [markdownText, setMarkdownText] = useState<string>(() =>
@@ -291,6 +297,28 @@ const BackupModalContent: React.FC<Omit<BackupModalProps, 'open' | 'onClose'>> =
                   />
                 </label>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Anonymous Telemetry Preference Card */}
+          <Card radius="2xl" surface="subtle">
+            <CardContent className="flex items-center justify-between gap-4 p-4 sm:px-6">
+              <div className="min-w-0 space-y-1">
+                <label
+                  htmlFor={telemetrySwitchId}
+                  className="block cursor-pointer text-sm font-semibold text-zinc-950 dark:text-zinc-50"
+                >
+                  匿名答题遥测与全站统计
+                </label>
+                <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                  仅匿名汇总内置题目首答正误与耗时用于计算全站正确率与易错选项，不包含任何个人身份信息。
+                </p>
+              </div>
+              <SwitchPill
+                id={telemetrySwitchId}
+                checked={telemetryEnabled}
+                onCheckedChange={() => onToggleTelemetry()}
+              />
             </CardContent>
           </Card>
 

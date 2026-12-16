@@ -10,12 +10,20 @@ import type {
   Question,
   QuestionBank,
   QuestionRecord,
+  QuestionTelemetryStat,
   SectionNote,
+  TelemetryAnswerMeta,
   ThemeMode,
 } from './types';
 import { fetchExternalNotes, getBundledNotes } from './utils/notesLoader';
 import { buildQuickSprintQuestions, dedupeStudyQuestions } from './utils/questionUtils';
 import { playMilestoneSound, playSoftClick } from './utils/sound';
+import {
+  fetchTelemetryStatsPayload,
+  loadTelemetryEnabled,
+  saveTelemetryEnabled,
+  telemetryCollector,
+} from './utils/telemetry';
 import {
   type DailyStats,
   type FontScale,
@@ -74,6 +82,7 @@ import { ReviewModule } from './components/ReviewModule';
 import { SearchModal } from './components/SearchModal';
 import { SplashScreen } from './components/SplashScreen';
 import { StudyModule } from './components/StudyModule';
+import { TelemetrySetupModal } from './components/TelemetrySetupModal';
 import { useConfigureFocusTools } from './hooks/useFocusTools';
 import { prefersReducedMotion } from './lib/motion';
 
@@ -186,6 +195,10 @@ export default function App() {
   const highlightTimerRef = useRef<number | null>(null);
   const [confettiTrigger, setConfettiTrigger] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+  const [telemetryEnabled, setTelemetryEnabled] = useState<boolean>(() => loadTelemetryEnabled());
+  const [telemetryMap, setTelemetryMap] = useState<Record<string, QuestionTelemetryStat>>({});
+  const [setupModalOpen, setSetupModalOpen] = useState(false);
+  const setupPromptedRef = useRef(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -227,6 +240,35 @@ export default function App() {
     return () => {
       cancelled = true;
       globalThis.clearTimeout(timerId);
+    };
+  }, []);
+
+  useEffect(() => {
+    telemetryCollector.setEnabled(telemetryEnabled);
+  }, [telemetryEnabled]);
+
+  useEffect(() => {
+    return telemetryCollector.bindLifecycle();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadStats = () => {
+      fetchTelemetryStatsPayload().then((res) => {
+        if (cancelled || !res) return;
+        setTelemetryMap(res.questions);
+        if (res.needsSetup && !setupPromptedRef.current) {
+          setupPromptedRef.current = true;
+          setSetupModalOpen(true);
+        }
+      });
+    };
+    const initTimer = window.setTimeout(loadStats, 1600);
+    const intervalId = window.setInterval(loadStats, 5 * 60_000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(initTimer);
+      window.clearInterval(intervalId);
     };
   }, []);
 
@@ -554,6 +596,35 @@ export default function App() {
     [soundEnabled, triggerCelebrate, notify],
   );
 
+  const handleToggleTelemetry = useCallback(() => {
+    setTelemetryEnabled((prev) => {
+      const next = !prev;
+      saveTelemetryEnabled(next);
+      telemetryCollector.setEnabled(next);
+      notify(next ? '已开启匿名答题遥测' : '已关闭匿名答题遥测');
+      return next;
+    });
+  }, [notify]);
+
+  const handleTelemetryAnswer = useCallback((meta: TelemetryAnswerMeta) => {
+    telemetryCollector.record({
+      ...meta,
+      attemptNumber: meta.attemptNumber || 1,
+    });
+  }, []);
+
+  const handleTelemetryExamAnswers = useCallback((items: TelemetryAnswerMeta[]) => {
+    for (const meta of items) {
+      const attempts = recordsRef.current[meta.questionId]?.attempts ?? 1;
+      if (attempts !== 1) continue;
+      telemetryCollector.record({
+        ...meta,
+        attemptNumber: 1,
+      });
+    }
+    telemetryCollector.flush(false);
+  }, []);
+
   const handleToggleBookmark = useCallback((questionId: string) => {
     setRecords((prev) => {
       const next = toggleBookmarkRecord(prev, questionId);
@@ -868,12 +939,14 @@ export default function App() {
                   questions={searchDrill.questions}
                   records={records}
                   notesMap={mergedNotes}
+                  telemetryMap={telemetryMap}
                   source="practice"
                   soundEnabled={soundEnabled}
                   autoAdvance={autoAdvance}
                   onToggleAutoAdvance={handleToggleAutoAdvance}
                   onCelebrate={triggerCelebrate}
                   onRecordAnswer={handleRecordAnswer}
+                  onTelemetryAnswer={handleTelemetryAnswer}
                   onToggleBookmark={handleToggleBookmark}
                   onJumpToNote={handleJumpToNoteFromDrill}
                   exitLabel={searchDrill.exitLabel ?? '结束搜题专练'}
@@ -895,6 +968,7 @@ export default function App() {
                     questions={studyQuestions}
                     allQuestions={dedupedAllQuestions}
                     notesMap={mergedNotes}
+                    telemetryMap={telemetryMap}
                     records={records}
                     dailyStats={dailyStats}
                     masteredPoints={masteredPoints}
@@ -917,6 +991,7 @@ export default function App() {
                     onExitZenMode={handleToggleZenMode}
                     rightRail={sidebarRadarNode}
                     onRecordAnswer={handleRecordAnswer}
+                    onTelemetryAnswer={handleTelemetryAnswer}
                     onToggleBookmark={handleToggleBookmark}
                   />
                 )}
@@ -929,6 +1004,7 @@ export default function App() {
                     soundEnabled={soundEnabled}
                     onCelebrate={triggerCelebrate}
                     onFinishExam={handleFinishExam}
+                    onTelemetryAnswers={handleTelemetryExamAnswers}
                   />
                 )}
 
@@ -938,12 +1014,14 @@ export default function App() {
                     chapters={questionBank.chapters}
                     questions={questionBank.questions}
                     notesMap={mergedNotes}
+                    telemetryMap={telemetryMap}
                     records={records}
                     soundEnabled={soundEnabled}
                     autoAdvance={autoAdvance}
                     onToggleAutoAdvance={handleToggleAutoAdvance}
                     onCelebrate={triggerCelebrate}
                     onRecordAnswer={handleRecordAnswer}
+                    onTelemetryAnswer={handleTelemetryAnswer}
                     onToggleBookmark={handleToggleBookmark}
                     onRemoveFromWrongBook={handleRemoveFromWrongBook}
                     onDrillActiveChange={setReviewDrillActive}
@@ -1001,6 +1079,8 @@ export default function App() {
           records={records}
           examHistory={examHistory}
           examDate={examDate}
+          telemetryEnabled={telemetryEnabled}
+          onToggleTelemetry={handleToggleTelemetry}
           onClose={handleCloseBackupModal}
           onRestoreBackup={handleRestoreBackup}
           onSaveCustomSectionNote={handleSaveCustomSectionNote}
@@ -1008,6 +1088,17 @@ export default function App() {
           onResetCustomNotes={handleResetCustomNotes}
           onResetAllProgress={handleResetAllProgress}
           onNotify={notify}
+        />
+
+        <TelemetrySetupModal
+          open={setupModalOpen}
+          onClose={() => setSetupModalOpen(false)}
+          onCompleted={() => {
+            notify('遥测服务已锁定激活');
+            fetchTelemetryStatsPayload().then((res) => {
+              if (res) setTelemetryMap(res.questions);
+            });
+          }}
         />
 
         <ConfettiBurst trigger={confettiTrigger} />
