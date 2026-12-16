@@ -2,7 +2,9 @@
 """Parse study PDFs from a zip archive and pack them into an encrypted vault JSON.
 
 Usage:
-  python scripts/pack_vault.py --zip <path.zip> --out src/data/vault.enc.json
+  python scripts/pack_vault.py --zip <path.zip> --out src/data/vault.enc.json \
+      --questions scripts/vault_questions.local.json \
+      --telemetry-out public/data/vault_telemetry_catalog.json
 
 Passcode is read from --passcode or the VAULT_PASSCODE environment variable.
 Never hardcode or commit the passcode or plaintext output.
@@ -74,19 +76,15 @@ def _aes256_key_schedule(key: bytes) -> list[list[int]]:
 
 
 def _aes256_encrypt_block(round_keys: list[list[int]], block: bytes) -> bytes:
-    # State stored column-major: state[r + 4 * c]
     s = [block[i] ^ round_keys[0][i] for i in range(16)]
     for rnd in range(1, 15):
-        # SubBytes
         s = [_SBOX[b] for b in s]
-        # ShiftRows
         s = [
             s[0], s[5], s[10], s[15],
             s[4], s[9], s[14], s[3],
             s[8], s[13], s[2], s[7],
             s[12], s[1], s[6], s[11],
         ]
-        # MixColumns (skip on final round)
         if rnd < 14:
             for c in range(4):
                 i = 4 * c
@@ -96,7 +94,6 @@ def _aes256_encrypt_block(round_keys: list[list[int]], block: bytes) -> bytes:
                 s[i + 1] ^= t ^ _xtime(a1 ^ a2)
                 s[i + 2] ^= t ^ _xtime(a2 ^ a3)
                 s[i + 3] ^= t ^ _xtime(a3 ^ a0)
-        # AddRoundKey
         rk = round_keys[rnd]
         s = [s[i] ^ rk[i] for i in range(16)]
     return bytes(s)
@@ -188,15 +185,15 @@ def coalesce_runs(runs: list[dict]) -> list[dict]:
 
 
 def extract_page_lines(page: pymupdf.Page, *, detect_blue: bool = False) -> list[dict]:
-    """Return logical visual lines with styled runs and vertical coordinates."""
+    """Return logical visual lines with styled runs and bounding-box geometry."""
     flags = pymupdf.TEXTFLAGS_DICT | getattr(pymupdf, "TEXT_COLLECT_STYLES", 0)
     data = page.get_text("dict", flags=flags)
-    height = page.rect.height
+    width = float(page.rect.width)
+    height = float(page.rect.height)
     lines_out: list[dict] = []
     for block in data.get("blocks", []):
         for line in block.get("lines", []):
-            y0 = float(line["bbox"][1])
-            y1 = float(line["bbox"][3])
+            x0, y0, x1, y1 = (float(v) for v in line["bbox"])
             runs: list[dict] = []
             max_size = 0.0
             for span in line.get("spans", []):
@@ -224,7 +221,18 @@ def extract_page_lines(page: pymupdf.Page, *, detect_blue: bool = False) -> list
             plain = "".join(r["t"] for r in runs).strip()
             if is_noise_header_line(plain, y0, height):
                 continue
-            lines_out.append({"y0": y0, "y1": y1, "size": max_size, "runs": runs, "text": plain})
+            lines_out.append(
+                {
+                    "x0": x0,
+                    "y0": y0,
+                    "x1": x1,
+                    "y1": y1,
+                    "page_width": width,
+                    "size": max_size,
+                    "runs": runs,
+                    "text": plain,
+                }
+            )
     return lines_out
 
 
@@ -235,7 +243,6 @@ def join_run_lists(prev_runs: list[dict], next_runs: list[dict]) -> list[dict]:
         return prev_runs
     prev_tail = prev_runs[-1]["t"]
     next_head = next_runs[0]["t"]
-    # Insert a space only between two ASCII word characters across a line break
     need_space = bool(
         prev_tail
         and next_head
@@ -294,18 +301,19 @@ def parse_guide(doc: pymupdf.Document) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# 2. 全面版.pdf
+# 2. 全面版.pdf (Paragraph Merging + Semantic Cloze Annotation)
 # ---------------------------------------------------------------------------
 
 COMP_CHAPTER_RE = re.compile(r"^(导论|第[一二三四五六七八九十]+章)(.*)$")
 COMP_SECTION_RE = re.compile(r"^(第[一二三四五六七八九十]+节)(.*)$")
+COMP_HEADING_PARA_RE = re.compile(r"^([一二三四五六七八九十]+、|[（(][一二三四五六七八九十]+[)）])")
 COMP_PARA_START_RE = re.compile(
     r"^("
     r"[一二三四五六七八九十]+、"
     r"|[（(][一二三四五六七八九十]+[)）]"
     r"|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫]"
     r"|[（(]\d+[)）]"
-    r"|\d+[.、．]"
+    r"|\d+[.、．\s]"
     r"|第[一二三四五六七八九十]+[，,：:]"
     r"|注[：:]"
     r"|注意[：:]"
@@ -316,41 +324,198 @@ COMP_PARA_START_RE = re.compile(
     r")"
 )
 
+SIGNPOST_VOCAB_RE = re.compile(
+    r"^("
+    r".*[：:]"
+    r"|研究对象|主要内容|三个基本组成部分|基本方法|理论来源|思想|经济社会|时代产物"
+    r"|德国古典哲学|英国古典政治经济学|英法空想社会主义|三大科学发现|19\s*世纪.*"
+    r"|含义|分类|特点|特征|内容|意义|作用|原因|条件|依据|原则|方法|表现|本质|实质|形式"
+    r"|来源|渊源|根源|阶段|因素|关系|基础|前提|途径|目的|结果|后果|局限性"
+    r"|基本特征|基本原则|历史条件|历史形态|历史局限性|方法论原则|重要意义|重要作用"
+    r"|突出表现|本质特点|根本原因|根本的原因|直接思想来源|自由竞争阶段|两个因素"
+    r"|三种历史形态|三个阶段|三个方面的前提和条件|其结果是|重要特点|基本内容|主要表现"
+    r"|积极作用|消极后果|共同特性|根本属性|基本问题|分水岭|试金石|理论品质|社会理想"
+    r"|主要矛盾|主要表现在|核心内容|一般原则"
+    r")$"
+)
 
-def _strip_chapter_inline_note(text: str) -> str:
-    # Normalize "第六章社会主义的发展及其规律 这章考的少..." spacing if needed
-    return text.strip()
+BOOK_TITLE_RE = re.compile(r"(《[^》]{2,30}》)")
+CLOZE_ANSWER_STOP_WORDS = frozenset({"等", "等等", "包括", "主要包括", "即", "是", "和", "与", "或", "以及"})
 
 
-def _starts_new_comp_paragraph(
-    line_info: dict,
-    prev_line: dict | None,
-) -> bool:
+def _starts_new_comp_paragraph(line_info: dict, prev_line: dict | None) -> bool:
     txt = line_info["text"]
     if prev_line is None:
         return True
     if COMP_PARA_START_RE.match(txt):
         return True
-    # Short label/definition lines like "物质范畴的含义：..." or "研究对象：..."
     if re.match(r"^[\u4e00-\u9fffA-Za-z0-9“”\"（）()]{2,20}[：:]", txt):
         return True
-    # Pure gray commentary standalone line
     if all(r.get("k") == "g" for r in line_info["runs"]):
         return True
     prev_txt = prev_line["text"]
-    # Previous line was a structural sub-heading (e.g., "一、物质及其存在方式", "(一)物质")
-    if re.match(r"^([一二三四五六七八九十]+、|[（(][一二三四五六七八九十]+[)）])", prev_txt) and len(prev_txt) <= 36:
+    if COMP_HEADING_PARA_RE.match(prev_txt) and len(prev_txt) <= 36:
         return True
-    # Previous line ended with a gray commentary note (usually an end-of-line OS)
     if prev_line["runs"] and prev_line["runs"][-1].get("k") == "g":
         return True
-    # Previous line ended cleanly with sentence terminator or colon
-    if prev_txt.endswith(("。", "！", "？", "：", "；", "”", "）", ")")) and len(prev_txt) < 42:
+    # Hard line break detection using right-edge x1 geometry (wrapped lines reach >= 0.85 * page_width)
+    if prev_line["x1"] < prev_line["page_width"] * 0.85:
         return True
-    # Large vertical gap between lines
     if line_info["y0"] - prev_line["y1"] > 6.5:
         return True
     return False
+
+
+def _split_non_empty_clause_to_clozes(text: str) -> list[dict]:
+    """Mark concise memorizable phrases inside an answer clause as 'c'."""
+    if not text:
+        return []
+    # Keep surrounding structural prefix/punctuation un-clozed, cloze items separated by 、 / ； / ，
+    parts = re.split(r"([、；，,;。：:（）()“”\"])", text)
+    out: list[dict] = []
+    for part in parts:
+        if not part:
+            continue
+        if len(part) == 1 and part in "、；，,;。：:（）()“”\"":
+            out.append({"t": part})
+            continue
+        stripped = part.strip()
+        # Strip leading/trailing dashes or "等"
+        if stripped in ("—", "——", "等", "等等"):
+            out.append({"t": part})
+            continue
+        # Only cloze substantive phrases of length 2..28 that aren't stop-words or pure numbers
+        if (
+            2 <= len(stripped) <= 28
+            and stripped not in CLOZE_ANSWER_STOP_WORDS
+            and not re.match(r"^[\d\s.%—\-]+$", stripped)
+            and not re.match(r"^(主要是|主要包括|表现为|具体表现在|有|包括|即|分为|可分为)$", stripped)
+        ):
+            leading = part[: len(part) - len(part.lstrip())]
+            trailing = part[len(part.rstrip()) :]
+            core = stripped
+            if core.endswith("等") and len(core) > 3:
+                core = core[:-1]
+                trailing = "等" + trailing
+            if leading:
+                out.append({"t": leading})
+            out.append({"t": core, "k": "c"})
+            if trailing:
+                out.append({"t": trailing})
+        else:
+            out.append({"t": part})
+    return out
+
+
+def _annotate_books_in_plain_run(text: str) -> list[dict]:
+    parts = BOOK_TITLE_RE.split(text)
+    out: list[dict] = []
+    for p in parts:
+        if not p:
+            continue
+        if BOOK_TITLE_RE.fullmatch(p):
+            out.append({"t": p, "k": "c"})
+        else:
+            out.append({"t": p})
+    return out
+
+
+def annotate_comprehensive_clozes(paragraphs: list[list[dict]]) -> list[list[dict]]:
+    """Distinguish bold topic signposts ('b') from clozable answers ('bc' / 'c')."""
+    annotated: list[list[dict]] = []
+
+    for para in paragraphs:
+        plain = "".join(r["t"] for r in para).strip()
+        is_heading = bool(COMP_HEADING_PARA_RE.match(plain)) and len(plain) <= 44
+        if is_heading or all(r.get("k") == "g" for r in para):
+            # Headings and pure gray commentary stay completely visible
+            annotated.append(para)
+            continue
+
+        # Locate first colon/dash position in plain text for signpost-vs-answer classification
+        colon_match = re.search(r"[：:]|——", plain)
+        colon_pos = colon_match.start() if colon_match else -1
+
+        # Pass 1: Split dash-joined bold runs like "共同特性—客观实在性" and classify 'b' -> 'b' vs 'bc'
+        pass1: list[dict] = []
+        cursor = 0
+        for idx, run in enumerate(para):
+            t = run["t"]
+            k = run.get("k")
+            run_start = cursor
+            cursor += len(t)
+
+            if k != "b":
+                pass1.append(dict(run))
+                continue
+
+            # Split "共同特性—客观实在性" if an em-dash separates label from answer
+            if "—" in t and not t.startswith("—") and not t.endswith("—"):
+                left, right = t.split("—", 1)
+                if left and right:
+                    pass1.append({"t": f"{left}—", "k": "b"})
+                    pass1.append({"t": right, "k": "bc"})
+                    continue
+
+            next_t = para[idx + 1]["t"] if idx + 1 < len(para) else ""
+            stripped = t.strip(" ：:，,。")
+            is_before_colon = colon_pos != -1 and run_start < colon_pos and run_start < 28
+            followed_by_colon = t.rstrip().endswith(("：", ":")) or next_t.lstrip().startswith(("：", ":"))
+            is_signpost_vocab = bool(SIGNPOST_VOCAB_RE.match(stripped))
+
+            if followed_by_colon or is_before_colon or is_signpost_vocab or stripped == "19":
+                pass1.append({"t": t, "k": "b"})
+            elif 2 <= len(stripped) <= 28:
+                pass1.append({"t": t, "k": "bc"})
+            else:
+                pass1.append({"t": t, "k": "b"})
+
+        # Pass 2: Mark concrete answers after colons / dashes / predicates ONLY when no 'bc' already exists after trigger
+        pass2: list[dict] = []
+        char_offset = 0
+
+        # Find trigger index after which answer phrases appear
+        trigger_pos = -1
+        trig_m = re.search(r"(?:[：:]|——|主要包括|包括|分为|可分为|取决于|决定于|在于|本质是|实质是|标志是)", plain)
+        if trig_m:
+            trigger_pos = trig_m.end()
+
+        has_bc_after_trigger = False
+        if trigger_pos != -1:
+            pos = 0
+            for r in pass1:
+                r_end = pos + len(r["t"])
+                if r.get("k") == "bc" and r_end > trigger_pos:
+                    has_bc_after_trigger = True
+                    break
+                pos = r_end
+
+        for run in pass1:
+            t = run["t"]
+            k = run.get("k")
+            start = char_offset
+            end = char_offset + len(t)
+            char_offset = end
+
+            if k is not None:
+                pass2.append(run)
+                continue
+
+            # If this plain run lies after a colon/definition trigger and wasn't already 'bc'-annotated
+            if trigger_pos != -1 and not has_bc_after_trigger and end > trigger_pos:
+                if start >= trigger_pos:
+                    pass2.extend(_split_non_empty_clause_to_clozes(t))
+                else:
+                    split_at = trigger_pos - start
+                    head, tail = t[:split_at], t[split_at:]
+                    pass2.extend(_annotate_books_in_plain_run(head))
+                    pass2.extend(_split_non_empty_clause_to_clozes(tail))
+            else:
+                pass2.extend(_annotate_books_in_plain_run(t))
+
+        annotated.append(coalesce_runs(pass2))
+
+    return annotated
 
 
 def parse_comprehensive(doc: pymupdf.Document) -> list[dict]:
@@ -363,17 +528,15 @@ def parse_comprehensive(doc: pymupdf.Document) -> list[dict]:
         lines = extract_page_lines(doc[page_idx], detect_blue=False)
         for line in lines:
             txt = line["text"]
-            # Check chapter heading
             ch_m = COMP_CHAPTER_RE.match(txt)
             if ch_m and (txt == "导论" or len(txt) <= 45):
                 ch_id = f"comp-ch-{len(chapters) + 1}"
-                cur_ch = {"id": ch_id, "title": _strip_chapter_inline_note(txt), "sections": []}
+                cur_ch = {"id": ch_id, "title": txt.strip(), "sections": []}
                 chapters.append(cur_ch)
                 cur_sec = None
                 prev_line = None
                 continue
 
-            # Check section heading
             sec_m = COMP_SECTION_RE.match(txt)
             if sec_m and cur_ch is not None and len(txt) <= 55:
                 sec_id = f"{cur_ch['id']}-sec-{len(cur_ch['sections']) + 1}"
@@ -396,6 +559,10 @@ def parse_comprehensive(doc: pymupdf.Document) -> list[dict]:
                 cur_sec["paragraphs"][-1] = join_run_lists(cur_sec["paragraphs"][-1], line["runs"])
             prev_line = line
 
+    for ch in chapters:
+        for sec in ch["sections"]:
+            sec["paragraphs"] = annotate_comprehensive_clozes(sec["paragraphs"])
+
     return chapters
 
 
@@ -416,7 +583,6 @@ PRED_SUB_START_RE = re.compile(
 
 
 def _split_trailing_blue(runs: list[dict]) -> tuple[str, list[str]]:
-    """Separate main title text from trailing blue exam-tip annotations."""
     title_parts: list[str] = []
     tips: list[str] = []
     for run in runs:
@@ -463,7 +629,6 @@ def parse_predicted(doc: pymupdf.Document) -> list[dict]:
             if cur_ch is None:
                 continue
 
-            # Numbered exam item: bold prefix like "1、..." (distinguish from "1. ..." sub-points)
             first_run_bold = bool(line["runs"] and line["runs"][0].get("k") == "b")
             item_m = PRED_ITEM_RE.match(txt)
             is_dunhao_item = bool(re.match(r"^\d+、", txt))
@@ -487,7 +652,6 @@ def parse_predicted(doc: pymupdf.Document) -> list[dict]:
             if cur_item is None:
                 continue
 
-            # Pure blue line -> move into item.tips cleanly
             if all(r.get("k") == "blue" for r in line["runs"]):
                 tip_txt = txt.strip()
                 if tip_txt:
@@ -495,13 +659,12 @@ def parse_predicted(doc: pymupdf.Document) -> list[dict]:
                 prev_line = None
                 continue
 
-            # Normal or mixed line inside item
             should_new = (
                 not cur_item["paragraphs"]
                 or prev_line is None
                 or bool(PRED_SUB_START_RE.match(txt))
                 or (line["y0"] - prev_line["y1"] > 6.5)
-                or (prev_line["text"].endswith(("。", "！", "？", "：")) and len(prev_line["text"]) < 34)
+                or (prev_line["x1"] < prev_line["page_width"] * 0.80)
             )
             if should_new:
                 cur_item["paragraphs"].append(line["runs"])
@@ -556,7 +719,11 @@ def parse_sprint(doc: pymupdf.Document) -> list[dict]:
             pt_m = SPRINT_POINT_RE.match(txt)
             if pt_m and cur_ch is not None:
                 pt_id = f"{cur_ch['id']}-pt-{pt_m.group(1)}"
-                cur_pt = {"id": pt_id, "title": f"重点 {pt_m.group(1)} · {pt_m.group(2).strip()}", "lines": []}
+                cur_pt = {
+                    "id": pt_id,
+                    "title": f"重点 {pt_m.group(1)} · {pt_m.group(2).strip()}",
+                    "lines": [],
+                }
                 cur_ch["points"].append(cur_pt)
                 prev_line = None
                 continue
@@ -564,14 +731,13 @@ def parse_sprint(doc: pymupdf.Document) -> list[dict]:
             if cur_pt is None:
                 continue
 
-            # Merge soft-wrapped lines inside sprint card
             has_colon_prefix = bool(re.match(r"^[\u4e00-\u9fffA-Za-z0-9（）()]{2,14}[：:]", txt))
             if (
                 not cur_pt["lines"]
                 or prev_line is None
                 or has_colon_prefix
                 or (line["y0"] - prev_line["y1"] > 4.5)
-                or len(prev_line["text"]) < 32
+                or (prev_line["x1"] < prev_line["page_width"] * 0.85)
             ):
                 cur_pt["lines"].append(txt)
             else:
@@ -579,6 +745,86 @@ def parse_sprint(doc: pymupdf.Document) -> list[dict]:
             prev_line = line
 
     return chapters
+
+
+# ---------------------------------------------------------------------------
+# Question bank validation & text-free telemetry catalog generation
+# ---------------------------------------------------------------------------
+
+def validate_vault_questions(
+    questions: list[dict],
+    *,
+    expected_bank_id: str,
+    required_source_ids: set[str],
+    label: str,
+) -> list[str]:
+    seen_ids: list[str] = []
+    seen_set: set[str] = set()
+    covered_sources: set[str] = set()
+
+    for q in questions:
+        qid = str(q.get("id", "")).strip()
+        if not qid or qid in seen_set:
+            raise SystemExit(f"[{label}] Invalid or duplicate question id: {qid!r}")
+        seen_set.add(qid)
+        seen_ids.append(qid)
+
+        if q.get("bankId") != expected_bank_id:
+            raise SystemExit(f"[{label}] {qid} has wrong bankId={q.get('bankId')!r}")
+
+        src_id = str(q.get("sourceItemId", "")).strip()
+        if src_id not in required_source_ids:
+            raise SystemExit(f"[{label}] {qid} references unknown sourceItemId={src_id!r}")
+        covered_sources.add(src_id)
+
+        qtype = q.get("type")
+        if qtype not in ("judge", "single", "multiple"):
+            raise SystemExit(f"[{label}] {qid} has invalid type={qtype!r}")
+
+        stem = str(q.get("stem", "")).strip()
+        if not stem:
+            raise SystemExit(f"[{label}] {qid} has empty stem")
+
+        options = q.get("options", [])
+        if len(options) < 2:
+            raise SystemExit(f"[{label}] {qid} has fewer than 2 options")
+        opt_keys = [str(o.get("key", "")).strip() for o in options]
+        if any(not k or not str(o.get("text", "")).strip() for k, o in zip(opt_keys, options)):
+            raise SystemExit(f"[{label}] {qid} has blank option key or text")
+
+        answer = [str(a) for a in q.get("answer", [])]
+        if not answer or not set(answer).issubset(set(opt_keys)):
+            raise SystemExit(f"[{label}] {qid} answer {answer} not subset of {opt_keys}")
+        if qtype in ("judge", "single") and len(answer) != 1:
+            raise SystemExit(f"[{label}] {qid} ({qtype}) must have exactly 1 answer")
+        if qtype == "multiple" and len(answer) < 2:
+            raise SystemExit(f"[{label}] {qid} (multiple) must have at least 2 answers")
+
+        if not str(q.get("explanation", "")).strip():
+            raise SystemExit(f"[{label}] {qid} has empty explanation")
+
+    missing = sorted(required_source_ids - covered_sources)
+    if missing:
+        raise SystemExit(f"[{label}] Missing coverage for {len(missing)} items: {missing[:10]}")
+
+    return seen_ids
+
+
+def build_telemetry_catalog(all_questions: list[dict]) -> dict:
+    entries: list[dict] = []
+    for q in all_questions:
+        opts = q.get("options", [])
+        text_len = len(str(q.get("stem", ""))) + sum(len(str(o.get("text", ""))) for o in opts)
+        entries.append(
+            {
+                "id": str(q["id"]),
+                "type": str(q["type"]),
+                "optionKeys": [str(o["key"]) for o in opts],
+                "answer": [str(a) for a in q["answer"]],
+                "textLen": text_len,
+            }
+        )
+    return {"version": 1, "questions": entries}
 
 
 # ---------------------------------------------------------------------------
@@ -602,6 +848,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Pack study PDFs into encrypted vault JSON.")
     parser.add_argument("--zip", required=True, help="Path to source zip archive containing the 4 PDFs")
     parser.add_argument("--out", default="src/data/vault.enc.json", help="Output encrypted JSON path")
+    parser.add_argument(
+        "--questions",
+        default="scripts/vault_questions.local.json",
+        help="Optional JSON containing predictedQuestions and sprintQuestions",
+    )
+    parser.add_argument(
+        "--telemetry-out",
+        default="public/data/vault_telemetry_catalog.json",
+        help="Output text-free telemetry catalog path",
+    )
     parser.add_argument("--passcode", default=None, help="Vault unlock passcode (or set VAULT_PASSCODE)")
     parser.add_argument("--iter", type=int, default=100_000, help="PBKDF2-SHA256 iteration count")
     args = parser.parse_args()
@@ -629,6 +885,42 @@ def main() -> int:
         for doc in docs.values():
             doc.close()
 
+    predicted_questions: list[dict] = []
+    sprint_questions: list[dict] = []
+    q_path = Path(args.questions)
+    if q_path.is_file():
+        q_data = json.loads(q_path.read_text(encoding="utf-8"))
+        predicted_questions = list(q_data.get("predictedQuestions", []))
+        sprint_questions = list(q_data.get("sprintQuestions", []))
+
+        pred_ids = {it["id"] for ch in predicted for it in ch["items"]}
+        sprint_ids = {pt["id"] for ch in sprint for pt in ch["points"]}
+
+        pred_qids = validate_vault_questions(
+            predicted_questions,
+            expected_bank_id="vault_pred",
+            required_source_ids=pred_ids,
+            label="predictedQuestions",
+        )
+        sprint_qids = validate_vault_questions(
+            sprint_questions,
+            expected_bank_id="vault_sprint",
+            required_source_ids=sprint_ids,
+            label="sprintQuestions",
+        )
+        overlap = set(pred_qids) & set(sprint_qids)
+        if overlap:
+            raise SystemExit(f"Question IDs collide between predicted and sprint: {sorted(overlap)[:5]}")
+
+        telemetry_catalog = build_telemetry_catalog([*predicted_questions, *sprint_questions])
+        tel_out = Path(args.telemetry_out)
+        tel_out.parent.mkdir(parents=True, exist_ok=True)
+        tel_out.write_text(
+            json.dumps(telemetry_catalog, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        print(f"Wrote text-free telemetry catalog -> {tel_out} ({len(telemetry_catalog['questions'])} questions)")
+
     payload = {
         "version": 1,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
@@ -636,6 +928,8 @@ def main() -> int:
         "comprehensive": comprehensive,
         "predicted": predicted,
         "sprint": sprint,
+        "predictedQuestions": predicted_questions,
+        "sprintQuestions": sprint_questions,
     }
 
     envelope = encrypt_vault_payload(payload, passcode, iterations=args.iter)
@@ -643,16 +937,23 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(envelope, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
-    # Print structural summary only (never print passcode)
     comp_secs = sum(len(ch["sections"]) for ch in comprehensive)
     comp_paras = sum(len(sec["paragraphs"]) for ch in comprehensive for sec in ch["sections"])
-    comp_bold = sum(
+    comp_signposts = sum(
         1
         for ch in comprehensive
         for sec in ch["sections"]
         for p in sec["paragraphs"]
         for r in p
         if r.get("k") == "b"
+    )
+    comp_clozes = sum(
+        1
+        for ch in comprehensive
+        for sec in ch["sections"]
+        for p in sec["paragraphs"]
+        for r in p
+        if r.get("k") in ("bc", "c")
     )
     comp_gray = sum(
         1
@@ -667,10 +968,12 @@ def main() -> int:
     sprint_pts = sum(len(ch["points"]) for ch in sprint)
 
     print(f"Packed encrypted vault -> {out_path} ({out_path.stat().st_size} bytes)")
-    print(f"  Guide blocks: {len(guide['blocks'])}")
-    print(f"  Comprehensive: {len(comprehensive)} chapters, {comp_secs} sections, {comp_paras} paragraphs, {comp_bold} bold runs, {comp_gray} gray notes")
-    print(f"  Predicted: {len(predicted)} chapters, {pred_items} items, {pred_tips} tips")
-    print(f"  Sprint: {len(sprint)} chapters, {sprint_pts} points")
+    print(
+        f"  Comprehensive: {len(comprehensive)} chapters, {comp_secs} sections, {comp_paras} paragraphs, "
+        f"{comp_signposts} bold signposts, {comp_clozes} clozes, {comp_gray} gray notes"
+    )
+    print(f"  Predicted: {len(predicted)} chapters, {pred_items} items, {pred_tips} tips, {len(predicted_questions)} questions")
+    print(f"  Sprint: {len(sprint)} chapters, {sprint_pts} points, {len(sprint_questions)} questions")
     return 0
 
 

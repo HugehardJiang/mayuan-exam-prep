@@ -95,6 +95,7 @@ export const VaultUnlockModal: React.FC<VaultUnlockModalProps> = ({
     <Dialog
       open={open}
       onClose={onClose}
+      closeOnBackdropClick={false}
       size="sm"
       title={
         <span className="inline-flex items-center gap-2">

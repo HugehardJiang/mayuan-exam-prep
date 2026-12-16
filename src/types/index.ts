@@ -1,4 +1,7 @@
+import type { VaultBankId } from './vault';
+
 export type BankId = '1jikao' | '103' | '1000';
+export type AnyBankId = BankId | VaultBankId;
 export type BankFilter = 'all' | BankId;
 export type QuestionType = 'judge' | 'single' | 'multiple';
 
@@ -9,7 +12,7 @@ export interface OptionItem {
 
 export interface Question {
   id: string;
-  bankId: BankId;
+  bankId: AnyBankId;
   bankName: string;
   chapterId: string;
   chapterTitle: string;

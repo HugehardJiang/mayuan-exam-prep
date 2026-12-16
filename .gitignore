@@ -7,3 +7,4 @@ __pycache__/
 *.log
 release-artifacts/
 release-out/
+scripts/vault_questions.local.json

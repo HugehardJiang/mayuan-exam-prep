@@ -1,4 +1,4 @@
-export type VaultRunKind = 'b' | 'g' | 'blue';
+export type VaultRunKind = 'b' | 'g' | 'blue' | 'c' | 'bc';
 
 export interface VaultRun {
   t: string;
@@ -56,6 +56,32 @@ export interface VaultSprintChapter {
   points: VaultSprintPoint[];
 }
 
+export type VaultBankId = 'vault_pred' | 'vault_sprint';
+
+export interface VaultQuestionOption {
+  key: string;
+  text: string;
+}
+
+export interface VaultQuestion {
+  id: string;
+  bankId: VaultBankId;
+  bankName: string;
+  chapterId: string;
+  chapterTitle: string;
+  sectionId: string;
+  sectionTitle: string;
+  sourceItemId: string;
+  examTip?: string;
+  type: 'judge' | 'single' | 'multiple';
+  number: number;
+  stem: string;
+  options: VaultQuestionOption[];
+  answer: string[];
+  answerStr: string;
+  explanation?: string;
+}
+
 export interface VaultPayload {
   version: 1;
   generatedAt: string;
@@ -63,6 +89,8 @@ export interface VaultPayload {
   comprehensive: VaultComprehensiveChapter[];
   predicted: VaultPredictedChapter[];
   sprint: VaultSprintChapter[];
+  predictedQuestions: VaultQuestion[];
+  sprintQuestions: VaultQuestion[];
 }
 
 export interface VaultEnvelope {

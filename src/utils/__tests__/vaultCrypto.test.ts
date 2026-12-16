@@ -58,6 +58,51 @@ const SAMPLE_PAYLOAD: VaultPayload = {
       points: [{ id: 'sprint-ch-1-pt-1', title: '重点 1', lines: ['科学性与革命性的统一'] }],
     },
   ],
+  predictedQuestions: [
+    {
+      id: 'vault-pred-test-1',
+      bankId: 'vault_pred',
+      bankName: '冲刺押题库',
+      chapterId: 'pred-ch-1',
+      chapterTitle: '绪论',
+      sectionId: 'pred-ch-1-item-1',
+      sectionTitle: '1. 什么是马克思主义',
+      sourceItemId: 'pred-ch-1-item-1',
+      examTip: '测试提示',
+      type: 'single',
+      number: 1,
+      stem: '测试题干',
+      options: [
+        { key: 'A', text: '选项A' },
+        { key: 'B', text: '选项B' },
+      ],
+      answer: ['A'],
+      answerStr: 'A',
+      explanation: '测试解析',
+    },
+  ],
+  sprintQuestions: [
+    {
+      id: 'vault-sprint-test-1',
+      bankId: 'vault_sprint',
+      bankName: '冲刺速成库',
+      chapterId: 'sprint-ch-1',
+      chapterTitle: '第一章',
+      sectionId: 'sprint-ch-1-pt-1',
+      sectionTitle: '重点 1',
+      sourceItemId: 'sprint-ch-1-pt-1',
+      type: 'single',
+      number: 1,
+      stem: '速成测试题干',
+      options: [
+        { key: 'A', text: '选项A' },
+        { key: 'B', text: '选项B' },
+      ],
+      answer: ['B'],
+      answerStr: 'B',
+      explanation: '测试解析',
+    },
+  ],
 };
 
 describe('vaultCrypto', () => {

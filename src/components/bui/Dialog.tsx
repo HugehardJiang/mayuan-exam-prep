@@ -18,6 +18,7 @@ export interface DialogProps {
   className?: string;
   showCloseButton?: boolean;
   align?: 'center' | 'top';
+  closeOnBackdropClick?: boolean;
 }
 
 const SIZE_CLASS: Record<NonNullable<DialogProps['size']>, string> = {
@@ -39,6 +40,7 @@ export function Dialog({
   className,
   showCloseButton = true,
   align = 'center',
+  closeOnBackdropClick = true,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -58,7 +60,7 @@ export function Dialog({
             'fixed inset-0 z-50 flex justify-center bg-black/50 px-4 backdrop-blur-[2px]',
             align === 'top' ? 'items-start pt-12 pb-6 sm:pt-16' : 'items-center py-6',
           )}
-          onClick={onClose}
+          onClick={closeOnBackdropClick ? onClose : undefined}
         >
           <motion.div
             ref={panelRef}
@@ -100,7 +102,7 @@ export function Dialog({
                   {showCloseButton && (
                     <button
                       type="button"
-                      onClick={onClose}
+                      onClick={closeOnBackdropClick ? onClose : undefined}
                       aria-label="关闭弹窗"
                       className="flex size-8 items-center justify-center rounded-full text-zinc-500 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
                     >

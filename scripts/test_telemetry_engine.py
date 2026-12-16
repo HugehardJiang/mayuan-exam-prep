@@ -533,6 +533,99 @@ class TelemetrySetupAndCliTests(unittest.TestCase):
             finally:
                 os.environ.pop("TELEMETRY_ENV_FILE", None)
 
+    def test_loads_vault_telemetry_catalog_and_tracks_stats(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td)
+            q_file = data_dir / "questions.json"
+            q_file.write_text(
+                json.dumps(
+                    {
+                        "questions": [
+                            {
+                                "id": "q-base-1",
+                                "type": "single",
+                                "stem": "Base stem",
+                                "options": [
+                                    {"key": "A", "text": "a"},
+                                    {"key": "B", "text": "b"},
+                                ],
+                                "answer": ["A"],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            v_file = data_dir / "vault_telemetry_catalog.json"
+            v_file.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "questions": [
+                            {
+                                "id": "vault-pred-001",
+                                "type": "multiple",
+                                "optionKeys": ["A", "B", "C", "D"],
+                                "answer": ["A", "B"],
+                                "textLen": 52,
+                            },
+                            {
+                                "id": "vault-sprint-001",
+                                "type": "single",
+                                "optionKeys": ["A", "B", "C", "D"],
+                                "answer": ["C"],
+                                "textLen": 60,
+                            },
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            catalog = te.load_question_catalog(q_file)
+            self.assertIn("q-base-1", catalog)
+            self.assertIn("vault-pred-001", catalog)
+            self.assertIn("vault-sprint-001", catalog)
+
+            cfg = te.TelemetryConfig(
+                enabled=True,
+                salt="test-salt",
+                min_samples=1,
+                redis_host="",
+                mysql_host="",
+            )
+            svc = te.TelemetryService(cfg, catalog)
+            accepted = svc.enqueue_batch(
+                "client-vault-1",
+                [
+                    {
+                        "questionId": "vault-pred-001",
+                        "selected": ["A", "B"],
+                        "durationMs": 5500,
+                        "attemptNumber": 1,
+                        "source": "practice",
+                    },
+                    {
+                        "questionId": "vault-sprint-001",
+                        "selected": ["A"],
+                        "durationMs": 5200,
+                        "attemptNumber": 1,
+                        "source": "practice",
+                    },
+                ],
+                "127.0.0.1",
+            )
+            self.assertEqual(accepted, 2)
+            asyncio.run(svc.flush_ingest_once())
+            asyncio.run(svc.force_rebuild_snapshot())
+
+            stats_payload = json.loads(svc.stats_raw.decode("utf-8"))
+            self.assertIn("vault-pred-001", stats_payload["questions"])
+            self.assertIn("vault-sprint-001", stats_payload["questions"])
+            self.assertEqual(stats_payload["questions"]["vault-pred-001"]["n"], 1)
+            self.assertEqual(stats_payload["questions"]["vault-sprint-001"]["topTrap"]["key"], "A")
+            self.assertEqual(stats_payload["questions"]["vault-sprint-001"]["topTrap"]["kind"], "wrong")
+
 
 if __name__ == "__main__":
     unittest.main()

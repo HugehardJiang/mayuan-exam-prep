@@ -1092,7 +1092,15 @@ export default function App() {
                 {activeTab === 'vault' && vaultData && (
                   <VaultModule
                     data={vaultData}
+                    records={records}
+                    telemetryMap={telemetryMap}
                     soundEnabled={soundEnabled}
+                    autoAdvance={autoAdvance}
+                    onToggleAutoAdvance={handleToggleAutoAdvance}
+                    onCelebrate={triggerCelebrate}
+                    onRecordAnswer={handleRecordAnswer}
+                    onTelemetryAnswer={handleTelemetryAnswer}
+                    onToggleBookmark={handleToggleBookmark}
                     onLock={handleLockVault}
                   />
                 )}

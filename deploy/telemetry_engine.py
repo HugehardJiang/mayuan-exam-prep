@@ -458,6 +458,33 @@ def load_question_catalog(questions_path: Path) -> dict[str, QuestionMeta]:
             rt_floor_ms=floor,
             expected_normal_rt_ms=expected_normal,
         )
+
+    vault_catalog_path = questions_path.parent / "vault_telemetry_catalog.json"
+    if vault_catalog_path.is_file():
+        vdata = json.loads(vault_catalog_path.read_text(encoding="utf-8"))
+        for vq in vdata.get("questions", []):
+            qid = str(vq["id"])
+            if qid in catalog:
+                continue
+            q_type = str(vq["type"])
+            opt_keys = tuple(str(k) for k in vq.get("optionKeys", []))
+            ans_keys = frozenset(str(k) for k in vq.get("answer", []))
+            text_len = int(vq.get("textLen", 60))
+            if q_type == "multiple":
+                floor = max(1800, min(4500, 650 + text_len * 42))
+            else:
+                floor = max(1100, min(3200, 450 + text_len * 38))
+            expected_normal = max(5500.0, floor * 2.8)
+            catalog[qid] = QuestionMeta(
+                id=qid,
+                q_type=q_type,
+                answer_keys=ans_keys,
+                option_keys=opt_keys,
+                text_len=text_len,
+                rt_floor_ms=floor,
+                expected_normal_rt_ms=expected_normal,
+            )
+
     return catalog
 
 

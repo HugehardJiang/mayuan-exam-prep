@@ -59,14 +59,17 @@ export const Header: React.FC<HeaderProps> = React.memo(
   }) => {
     const [editingDate, setEditingDate] = useState(false);
     const logoClickTimestampsRef = useRef<number[]>([]);
+    const lastTriggerAtRef = useRef<number>(0);
 
     const handleLogoTap = () => {
       if (!onSecretTrigger) return;
       const now = Date.now();
+      if (now - lastTriggerAtRef.current < 600) return;
       const recent = logoClickTimestampsRef.current.filter((t) => now - t <= 2500);
       recent.push(now);
       if (recent.length >= 5) {
         logoClickTimestampsRef.current = [];
+        lastTriggerAtRef.current = now;
         onSecretTrigger();
       } else {
         logoClickTimestampsRef.current = recent;

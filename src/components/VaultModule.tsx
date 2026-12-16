@@ -1,11 +1,14 @@
 import {
   BookOpen,
+  CheckCircle2,
   Compass,
   Eye,
   EyeOff,
   Flame,
   Lock,
   MessageSquare,
+  Play,
+  RotateCcw,
   Search,
   Sparkles,
   X,
@@ -15,13 +18,21 @@ import React, { useMemo, useState } from 'react';
 import { FOCUS_RING } from '../lib/motion';
 import { cn } from '../lib/utils';
 import type {
+  Question,
+  QuestionRecord,
+  QuestionTelemetryStat,
+  TelemetryAnswerMeta,
+} from '../types';
+import type {
   VaultComprehensiveChapter,
   VaultPayload,
   VaultPredictedChapter,
+  VaultQuestion,
   VaultRun,
   VaultSprintChapter,
 } from '../types/vault';
 import { playSoftClick } from '../utils/sound';
+import { PracticeView } from './PracticeView';
 import {
   Badge,
   Button,
@@ -39,7 +50,20 @@ type VaultMode = 'comprehensive' | 'predicted' | 'sprint';
 
 interface VaultModuleProps {
   data: VaultPayload;
+  records: Record<string, QuestionRecord>;
+  telemetryMap?: Record<string, QuestionTelemetryStat>;
   soundEnabled: boolean;
+  autoAdvance: boolean;
+  onToggleAutoAdvance: () => void;
+  onCelebrate: () => void;
+  onRecordAnswer: (
+    questionId: string,
+    isCorrect: boolean,
+    durationSec: number,
+    comboAfterAnswer?: number,
+  ) => { removedFromWrongBook: boolean; record: QuestionRecord };
+  onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
+  onToggleBookmark: (questionId: string) => void;
   onLock: () => void;
 }
 
@@ -51,11 +75,34 @@ function normalizeQuery(q: string): string {
   return q.trim().toLowerCase();
 }
 
+function toPracticeQuestions(items: VaultQuestion[]): Question[] {
+  return items.map((q) => ({
+    ...q,
+    subTopic: q.examTip ? `考情提示：${q.examTip}` : undefined,
+  }));
+}
+
 export const VaultModule: React.FC<VaultModuleProps> = React.memo(
-  ({ data, soundEnabled, onLock }) => {
+  ({
+    data,
+    records,
+    telemetryMap,
+    soundEnabled,
+    autoAdvance,
+    onToggleAutoAdvance,
+    onCelebrate,
+    onRecordAnswer,
+    onTelemetryAnswer,
+    onToggleBookmark,
+    onLock,
+  }) => {
     const [mode, setMode] = useState<VaultMode>('comprehensive');
     const [guideOpen, setGuideOpen] = useState(false);
     const [query, setQuery] = useState('');
+    const [activeQuiz, setActiveQuiz] = useState<{
+      title: string;
+      questions: Question[];
+    } | null>(null);
 
     // Mode-specific toggles
     const [clozeMode, setClozeMode] = useState(false);
@@ -81,6 +128,46 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
       ],
       [],
     );
+
+    const predQuestionsBySource = useMemo(() => {
+      const map = new Map<string, VaultQuestion[]>();
+      for (const item of data.predictedQuestions ?? []) {
+        const list = map.get(item.sourceItemId);
+        if (list) list.push(item);
+        else map.set(item.sourceItemId, [item]);
+      }
+      return map;
+    }, [data.predictedQuestions]);
+
+    const sprintQuestionsBySource = useMemo(() => {
+      const map = new Map<string, VaultQuestion[]>();
+      for (const item of data.sprintQuestions ?? []) {
+        const list = map.get(item.sourceItemId);
+        if (list) list.push(item);
+        else map.set(item.sourceItemId, [item]);
+      }
+      return map;
+    }, [data.sprintQuestions]);
+
+    const predStats = useMemo(() => {
+      const all = data.predictedQuestions ?? [];
+      const chapter = all.filter((item) => item.chapterId === predChapterId);
+      const wrong = all.filter(
+        (item) => records[item.id]?.inWrongBook || records[item.id]?.lastResult === 'wrong',
+      );
+      const answered = all.filter((item) => (records[item.id]?.attempts ?? 0) > 0).length;
+      return { all, chapter, wrong, answered };
+    }, [data.predictedQuestions, predChapterId, records]);
+
+    const sprintStats = useMemo(() => {
+      const all = data.sprintQuestions ?? [];
+      const chapter = all.filter((item) => item.chapterId === sprintChapterId);
+      const wrong = all.filter(
+        (item) => records[item.id]?.inWrongBook || records[item.id]?.lastResult === 'wrong',
+      );
+      const answered = all.filter((item) => (records[item.id]?.attempts ?? 0) > 0).length;
+      return { all, chapter, wrong, answered };
+    }, [data.sprintQuestions, sprintChapterId, records]);
 
     // Filtered data for active mode
     const filteredComp = useMemo<VaultComprehensiveChapter[]>(() => {
@@ -144,7 +231,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
         .filter((c): c is VaultSprintChapter => c !== null);
     }, [data.sprint, sprintChapterId, isSearching, q]);
 
-    // Cloze keys visible in current comprehensive view
+    // Cloze keys visible in current comprehensive view ('bc' and 'c' only, never 'b' signposts)
     const visibleClozeKeys = useMemo(() => {
       if (mode !== 'comprehensive' || !clozeMode) return [] as string[];
       const keys: string[] = [];
@@ -152,7 +239,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
         for (const sec of ch.sections) {
           sec.paragraphs.forEach((para, pIdx) => {
             para.forEach((run, rIdx) => {
-              if (run.k === 'b') {
+              if (run.k === 'bc' || run.k === 'c') {
                 keys.push(`${sec.id}-${pIdx}-${rIdx}`);
               }
             });
@@ -183,6 +270,15 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
     const handleHideAll = () => {
       playSoftClick(soundEnabled);
       setRevealedKeys({});
+    };
+
+    const startQuiz = (title: string, items: VaultQuestion[]) => {
+      if (items.length === 0) return;
+      playSoftClick(soundEnabled);
+      setActiveQuiz({
+        title,
+        questions: toPracticeQuestions(items),
+      });
     };
 
     // Sidebar chapter items for active mode
@@ -238,6 +334,65 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
       return filteredSprint.reduce((acc, ch) => acc + ch.points.length, 0);
     }, [isSearching, mode, filteredComp, filteredPred, filteredSprint]);
 
+    const renderSourceStatusAndButton = (linkedQuestions: VaultQuestion[], label: string) => {
+      if (linkedQuestions.length === 0) return null;
+      const total = linkedQuestions.length;
+      const allCorrect = linkedQuestions.every(
+        (item) => records[item.id]?.lastResult === 'correct',
+      );
+      const hasWrong = linkedQuestions.some((item) => records[item.id]?.lastResult === 'wrong');
+      return (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {allCorrect && (
+            <Badge variant="success" size="sm" className="gap-1">
+              <CheckCircle2 aria-hidden="true" className="size-3" />
+              <span>已掌握</span>
+            </Badge>
+          )}
+          {!allCorrect && hasWrong && (
+            <Badge variant="danger" size="sm">
+              待重练
+            </Badge>
+          )}
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => startQuiz(`考点自测 · ${label}`, linkedQuestions)}
+            className="gap-1"
+          >
+            <Play aria-hidden="true" className="size-3" />
+            <span>自测 ({total})</span>
+          </Button>
+        </div>
+      );
+    };
+
+    if (activeQuiz) {
+      return (
+        <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+          <PracticeView
+            title={activeQuiz.title}
+            questions={activeQuiz.questions}
+            records={records}
+            telemetryMap={telemetryMap}
+            source="practice"
+            soundEnabled={soundEnabled}
+            autoAdvance={autoAdvance}
+            onToggleAutoAdvance={onToggleAutoAdvance}
+            onCelebrate={onCelebrate}
+            onRecordAnswer={onRecordAnswer}
+            onTelemetryAnswer={onTelemetryAnswer}
+            onToggleBookmark={onToggleBookmark}
+            exitLabel="返回冲刺资料"
+            onExit={() => setActiveQuiz(null)}
+          />
+        </div>
+      );
+    }
+
+    const activeQuizStats = mode === 'predicted' ? predStats : sprintStats;
+    const activeQuizBankLabel = mode === 'predicted' ? '押题版' : '速成版';
+
     return (
       <div className="mx-auto max-w-[1380px] px-4 py-6 sm:px-6">
         {/* Top Control Bar */}
@@ -255,6 +410,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                   onChange={(id) => {
                     playSoftClick(soundEnabled);
                     setMode(id as VaultMode);
+                    setActiveQuiz(null);
                     setRevealedKeys({});
                   }}
                   label="资料版本切换"
@@ -325,7 +481,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
               </div>
             )}
 
-            {/* Search + Mode Toggles */}
+            {/* Search + Mode Toggles / Self-Test Launchers */}
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative min-w-0 flex-1 sm:max-w-sm">
                 <Search
@@ -403,20 +559,68 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                   </>
                 )}
 
-                {mode === 'predicted' && (
-                  <Button
-                    variant={showTips ? 'secondary' : 'outline'}
-                    size="sm"
-                    aria-pressed={showTips}
-                    onClick={() => {
-                      playSoftClick(soundEnabled);
-                      setShowTips((v) => !v);
-                    }}
-                    className="gap-1.5"
-                  >
-                    <Flame aria-hidden="true" className="size-3.5" />
-                    <span>{showTips ? '考情提示：显' : '考情提示：隐'}</span>
-                  </Button>
+                {mode !== 'comprehensive' && activeQuizStats.all.length > 0 && (
+                  <>
+                    {mode === 'predicted' && (
+                      <Button
+                        variant={showTips ? 'secondary' : 'outline'}
+                        size="sm"
+                        aria-pressed={showTips}
+                        onClick={() => {
+                          playSoftClick(soundEnabled);
+                          setShowTips((v) => !v);
+                        }}
+                        className="gap-1.5"
+                      >
+                        <Flame aria-hidden="true" className="size-3.5" />
+                        <span>{showTips ? '考情提示：显' : '考情提示：隐'}</span>
+                      </Button>
+                    )}
+
+                    <Badge variant="subtle" size="sm" className="tabular-nums">
+                      已测 {activeQuizStats.answered}/{activeQuizStats.all.length}
+                    </Badge>
+
+                    {activeQuizStats.wrong.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          startQuiz(`${activeQuizBankLabel} · 错题重练`, activeQuizStats.wrong)
+                        }
+                        className="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                      >
+                        <RotateCcw aria-hidden="true" className="size-3.5" />
+                        <span>错题重练 ({activeQuizStats.wrong.length})</span>
+                      </Button>
+                    )}
+
+                    {activeQuizStats.chapter.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          startQuiz(`${activeQuizBankLabel} · 本章自测`, activeQuizStats.chapter)
+                        }
+                        className="gap-1.5"
+                      >
+                        <Play aria-hidden="true" className="size-3.5" />
+                        <span>本章自测 ({activeQuizStats.chapter.length})</span>
+                      </Button>
+                    )}
+
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() =>
+                        startQuiz(`${activeQuizBankLabel} · 全套自测`, activeQuizStats.all)
+                      }
+                      className="gap-1.5"
+                    >
+                      <Play aria-hidden="true" className="size-3.5" />
+                      <span>全套自测 ({activeQuizStats.all.length})</span>
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
@@ -495,7 +699,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
             {mode === 'comprehensive' && clozeMode && visibleClozeKeys.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-900/60">
                 <span className="text-zinc-600 dark:text-zinc-400">
-                  点击遮罩揭晓出题高频词（已展开{' '}
+                  考点位置提示已保留加粗，点击遮罩默背核心答案（已展开{' '}
                   <span className="font-semibold text-zinc-950 tabular-nums dark:text-zinc-50">
                     {revealedCount}/{visibleClozeKeys.length}
                   </span>{' '}
@@ -539,7 +743,6 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                           </h3>
                           <div className="space-y-2">
                             {sec.paragraphs.map((para, pIdx) => {
-                              // Skip paragraph entirely if it only contains gray commentary and commentary is hidden
                               const onlyGray = para.every((r) => r.k === 'g');
                               if (onlyGray && !showCommentary) return null;
 
@@ -561,7 +764,20 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                                       );
                                     }
 
+                                    // 'b' = bold topic signpost (always visible, never hidden in cloze mode)
                                     if (run.k === 'b') {
+                                      return (
+                                        <strong
+                                          key={rIdx}
+                                          className="font-semibold text-zinc-950 dark:text-zinc-50"
+                                        >
+                                          {run.t}
+                                        </strong>
+                                      );
+                                    }
+
+                                    // 'bc' = bold core exam answer; 'c' = memorizable answer phrase
+                                    if (run.k === 'bc' || run.k === 'c') {
                                       if (clozeMode) {
                                         const key = `${sec.id}-${pIdx}-${rIdx}`;
                                         return (
@@ -571,7 +787,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                                             onRevealedChange={(rev) =>
                                               handleSpoilerReveal(key, rev)
                                             }
-                                            label="隐藏出题高频词，点击显示"
+                                            label="隐藏知识点答案，点击显示"
                                             className="mx-0.5"
                                           >
                                             {run.t}
@@ -579,12 +795,15 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                                         );
                                       }
                                       return (
-                                        <strong
+                                        <span
                                           key={rIdx}
-                                          className="mx-0.5 rounded-[4px] bg-zinc-100 px-1 py-0.5 font-semibold text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
+                                          className={cn(
+                                            'mx-0.5 rounded-[4px] bg-zinc-100 px-1 py-0.5 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50',
+                                            run.k === 'bc' ? 'font-semibold' : 'font-medium',
+                                          )}
                                         >
                                           {run.t}
-                                        </strong>
+                                        </span>
                                       );
                                     }
 
@@ -629,67 +848,71 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                     </CardHeader>
                     <div className="border-t border-zinc-200 dark:border-zinc-800" />
                     <CardContent className="space-y-3 pt-5">
-                      {ch.items.map((item) => (
-                        <article
-                          key={item.id}
-                          className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/40"
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <h3 className="text-sm font-semibold leading-6 text-zinc-950 dark:text-zinc-50">
-                              <span className="mr-1.5 text-zinc-400 tabular-nums dark:text-zinc-500">
-                                {item.number}.
-                              </span>
-                              {item.title}
-                            </h3>
-                          </div>
-
-                          {showTips && item.tips.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {item.tips.map((tip, idx) => (
-                                <span
-                                  key={idx}
-                                  className="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:border-sky-900/70 dark:bg-sky-950/50 dark:text-sky-300"
-                                >
-                                  {tip}
+                      {ch.items.map((item) => {
+                        const linked = predQuestionsBySource.get(item.id) ?? [];
+                        return (
+                          <article
+                            key={item.id}
+                            className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/40"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <h3 className="min-w-0 flex-1 text-sm leading-6 font-semibold text-zinc-950 dark:text-zinc-50">
+                                <span className="mr-1.5 text-zinc-400 tabular-nums dark:text-zinc-500">
+                                  {item.number}.
                                 </span>
-                              ))}
+                                {item.title}
+                              </h3>
+                              {renderSourceStatusAndButton(linked, item.title)}
                             </div>
-                          )}
 
-                          {item.paragraphs.length > 0 && (
-                            <div className="mt-2.5 space-y-1.5 text-sm leading-7 text-zinc-700 dark:text-zinc-300">
-                              {item.paragraphs.map((para, pIdx) => (
-                                <p key={pIdx}>
-                                  {para.map((run, rIdx) => {
-                                    if (run.k === 'blue') {
-                                      if (!showTips) return null;
-                                      return (
-                                        <span
-                                          key={rIdx}
-                                          className="mx-1 inline-block rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-900/70 dark:bg-sky-950/50 dark:text-sky-300"
-                                        >
-                                          {run.t}
-                                        </span>
-                                      );
-                                    }
-                                    if (run.k === 'b') {
-                                      return (
-                                        <strong
-                                          key={rIdx}
-                                          className="font-semibold text-zinc-950 dark:text-zinc-50"
-                                        >
-                                          {run.t}
-                                        </strong>
-                                      );
-                                    }
-                                    return <React.Fragment key={rIdx}>{run.t}</React.Fragment>;
-                                  })}
-                                </p>
-                              ))}
-                            </div>
-                          )}
-                        </article>
-                      ))}
+                            {showTips && item.tips.length > 0 && (
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {item.tips.map((tip, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:border-sky-900/70 dark:bg-sky-950/50 dark:text-sky-300"
+                                  >
+                                    {tip}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {item.paragraphs.length > 0 && (
+                              <div className="mt-2.5 space-y-1.5 text-sm leading-7 text-zinc-700 dark:text-zinc-300">
+                                {item.paragraphs.map((para, pIdx) => (
+                                  <p key={pIdx}>
+                                    {para.map((run, rIdx) => {
+                                      if (run.k === 'blue') {
+                                        if (!showTips) return null;
+                                        return (
+                                          <span
+                                            key={rIdx}
+                                            className="mx-1 inline-block rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-900/70 dark:bg-sky-950/50 dark:text-sky-300"
+                                          >
+                                            {run.t}
+                                          </span>
+                                        );
+                                      }
+                                      if (run.k === 'b') {
+                                        return (
+                                          <strong
+                                            key={rIdx}
+                                            className="font-semibold text-zinc-950 dark:text-zinc-50"
+                                          >
+                                            {run.t}
+                                          </strong>
+                                        );
+                                      }
+                                      return <React.Fragment key={rIdx}>{run.t}</React.Fragment>;
+                                    })}
+                                  </p>
+                                ))}
+                              </div>
+                            )}
+                          </article>
+                        );
+                      })}
                     </CardContent>
                   </Card>
                 ))
@@ -730,24 +953,30 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                     </CardHeader>
                     <div className="border-t border-zinc-200 dark:border-zinc-800" />
                     <CardContent className="space-y-3 pt-5">
-                      {ch.points.map((pt) => (
-                        <article
-                          key={pt.id}
-                          className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/40"
-                        >
-                          <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                            {pt.title}
-                          </h3>
-                          <ul className="mt-2 space-y-1.5 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-                            {pt.lines.map((line, idx) => (
-                              <li key={idx} className="flex items-start gap-2">
-                                <span className="mt-2 size-1 shrink-0 rounded-full bg-zinc-400 dark:bg-zinc-500" />
-                                <span>{line}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </article>
-                      ))}
+                      {ch.points.map((pt) => {
+                        const linked = sprintQuestionsBySource.get(pt.id) ?? [];
+                        return (
+                          <article
+                            key={pt.id}
+                            className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/40"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <h3 className="min-w-0 flex-1 text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                                {pt.title}
+                              </h3>
+                              {renderSourceStatusAndButton(linked, pt.title)}
+                            </div>
+                            <ul className="mt-2 space-y-1.5 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                              {pt.lines.map((line, idx) => (
+                                <li key={idx} className="flex items-start gap-2">
+                                  <span className="mt-2 size-1 shrink-0 rounded-full bg-zinc-400 dark:bg-zinc-500" />
+                                  <span>{line}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </article>
+                        );
+                      })}
                     </CardContent>
                   </Card>
                 ))
