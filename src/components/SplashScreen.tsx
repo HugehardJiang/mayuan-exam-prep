@@ -87,41 +87,30 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ daysLeft, streakDays
 
           <div className="relative z-10 flex max-w-md flex-col items-center text-center">
             {/* Buugoo Cuckoo Bird Art */}
-            <div style={enterStyle(0)} className="bui-enter mb-3">
+            <div style={enterStyle(0)} className="bui-enter mb-4">
               <BuugooBirdArt />
             </div>
 
-            <p
-              style={{
-                ...enterStyle(1),
-                fontFamily:
-                  '"Iowan Old Style", "Palatino Linotype", Georgia, "Noto Serif SC", "Songti SC", serif',
-              }}
-              className="bui-enter mb-4 indent-[0.35em] text-[15px] tracking-[0.35em] text-zinc-600 dark:text-zinc-400"
-            >
-              布谷
-            </p>
-
             <h1
-              style={enterStyle(2)}
+              style={enterStyle(1)}
               className="bui-enter text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50"
             >
               马克思主义基本原理
             </h1>
 
             <p
-              style={enterStyle(3)}
+              style={enterStyle(2)}
               className="bui-enter bui-mono mt-2 text-xs tracking-[0.24em] text-zinc-500 uppercase dark:text-zinc-400"
             >
               期末机考 · 离线备考系统
             </p>
 
             <div
-              style={enterStyle(4)}
+              style={enterStyle(3)}
               className="bui-enter mt-5 h-px w-24 bg-zinc-200 dark:bg-zinc-800"
             />
 
-            <div style={enterStyle(5)} className="bui-enter mt-5">
+            <div style={enterStyle(4)} className="bui-enter mt-5">
               <StatusPill tone="neutral" dot>
                 {statusLine}
               </StatusPill>
@@ -129,7 +118,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ daysLeft, streakDays
           </div>
 
           <div
-            style={enterStyle(5, 100)}
+            style={enterStyle(4, 100)}
             className="bui-enter absolute bottom-8 text-[11px] tracking-widest text-zinc-400 dark:text-zinc-500"
           >
             点击任意处或按任意键进入

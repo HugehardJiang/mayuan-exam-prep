@@ -24,13 +24,13 @@ export function RollingNumber({ value, className }: RollingNumberProps) {
           }
           return (
             <span
-              className="relative inline-block h-[1em] overflow-hidden leading-none"
+              className="relative inline-block h-[1em] overflow-hidden leading-none [contain:layout_style]"
               key={`d${key}`}
             >
               <span className="invisible">0</span>
               <span
-                className="absolute inset-x-0 top-0 flex flex-col transition-transform duration-[380ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-                style={{ transform: `translateY(-${Number(char) * 10}%)` }}
+                className="absolute inset-x-0 top-0 flex flex-col will-change-transform transition-transform duration-[380ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+                style={{ transform: `translate3d(0, -${Number(char) * 10}%, 0)` }}
               >
                 {DIGITS.map((d) => (
                   <span className="block h-[1em] leading-none" key={d}>

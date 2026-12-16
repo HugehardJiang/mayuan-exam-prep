@@ -64,422 +64,424 @@ interface StudyModuleProps {
   onToggleBookmark: (questionId: string) => void;
 }
 
-export const StudyModule: React.FC<StudyModuleProps> = ({
-  chapters,
-  banks,
-  activeBank,
-  onChangeBank,
-  dedupeEnabled,
-  onToggleDedupe,
-  rawAllCount,
-  dedupedAllCount,
-  questions,
-  allQuestions,
-  notesMap,
-  records,
-  dailyStats,
-  masteredPoints,
-  soundEnabled,
-  autoAdvance,
-  onToggleAutoAdvance,
-  sectionCursors,
-  onUpdateSectionCursor,
-  onCycleDailyGoal,
-  onToggleMasteredPoint,
-  onCelebrate,
-  selectedSectionId,
-  onSelectSection,
-  viewMode,
-  onChangeViewMode,
-  highlightPointId,
-  onHighlightPoint,
-  onSprintActiveChange,
-  zenMode = false,
-  onExitZenMode,
-  rightRail,
-  onRecordAnswer,
-  onToggleBookmark,
-}) => {
-  const [filterMode, setFilterMode] = useState<PracticeFilterMode>('all');
-  const [shuffleOrder, setShuffleOrder] = useState(false);
-  const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
-  const [sprintQuestions, setSprintQuestions] = useState<Question[] | null>(null);
-
-  const questionsBySection = useMemo(() => {
-    const map = new Map<string, Question[]>();
-    for (const q of questions) {
-      const list = map.get(q.sectionId);
-      if (list) list.push(q);
-      else map.set(q.sectionId, [q]);
-    }
-    return map;
-  }, [questions]);
-
-  const orderedSections = useMemo(
-    () => chapters.flatMap((ch) => ch.sections.map((sec) => ({ chapter: ch, section: sec }))),
-    [chapters],
-  );
-
-  const sectionLookup = useMemo(() => {
-    const map = new Map<string, { chapter: ChapterMeta; section: SectionMeta; idx: number }>();
-    orderedSections.forEach((item, idx) => {
-      map.set(item.section.id, { ...item, idx });
-    });
-    return map;
-  }, [orderedSections]);
-
-  const currentInfo = sectionLookup.get(selectedSectionId) ?? { ...orderedSections[0], idx: 0 };
-
-  const nextSectionItem =
-    currentInfo.idx + 1 < orderedSections.length ? orderedSections[currentInfo.idx + 1] : null;
-
-  const sectionQuestions = useMemo(
-    () => questionsBySection.get(currentInfo.section.id) ?? [],
-    [questionsBySection, currentInfo.section.id],
-  );
-
-  const counts = useMemo(() => {
-    let unanswered = 0;
-    let judge = 0;
-    let single = 0;
-    let multiple = 0;
-    let wrong = 0;
-    for (const q of sectionQuestions) {
-      const rec = records[q.id];
-      if (!rec || rec.attempts === 0) unanswered += 1;
-      if (q.type === 'judge') judge += 1;
-      else if (q.type === 'single') single += 1;
-      else multiple += 1;
-      if (rec?.inWrongBook) wrong += 1;
-    }
-    return { unanswered, judge, single, multiple, wrong };
-  }, [sectionQuestions, records]);
-
-  const practiceQuestions = useMemo(() => {
-    let list = sectionQuestions;
-    if (filterMode === 'unanswered') {
-      list = sectionQuestions.filter((q) => !records[q.id] || records[q.id].attempts === 0);
-    } else if (filterMode === 'judge') {
-      list = sectionQuestions.filter((q) => q.type === 'judge');
-    } else if (filterMode === 'single') {
-      list = sectionQuestions.filter((q) => q.type === 'single');
-    } else if (filterMode === 'multiple') {
-      list = sectionQuestions.filter((q) => q.type === 'multiple');
-    } else if (filterMode === 'wrong') {
-      list = sectionQuestions.filter((q) => records[q.id]?.inWrongBook);
-    }
-    return shuffleOrder ? shuffleArray(list) : list;
-  }, [sectionQuestions, filterMode, shuffleOrder, records]);
-
-  // Resume cursor: only in ordered 'all' mode
-  const initialQuestionId = useMemo(() => {
-    if (filterMode !== 'all' || shuffleOrder || practiceQuestions.length === 0) return undefined;
-    const savedId = sectionCursors[currentInfo.section.id];
-    if (savedId) {
-      const match = practiceQuestions.find((q) => q.id === savedId);
-      if (match && (!records[match.id] || records[match.id].attempts === 0)) {
-        return match.id;
-      }
-    }
-    const firstUnattempted = practiceQuestions.find(
-      (q) => !records[q.id] || records[q.id].attempts === 0,
-    );
-    return firstUnattempted?.id;
-  }, [
-    filterMode,
-    shuffleOrder,
-    practiceQuestions,
-    sectionCursors,
-    currentInfo.section.id,
+export const StudyModule: React.FC<StudyModuleProps> = React.memo(
+  ({
+    chapters,
+    banks,
+    activeBank,
+    onChangeBank,
+    dedupeEnabled,
+    onToggleDedupe,
+    rawAllCount,
+    dedupedAllCount,
+    questions,
+    allQuestions,
+    notesMap,
     records,
-  ]);
+    dailyStats,
+    masteredPoints,
+    soundEnabled,
+    autoAdvance,
+    onToggleAutoAdvance,
+    sectionCursors,
+    onUpdateSectionCursor,
+    onCycleDailyGoal,
+    onToggleMasteredPoint,
+    onCelebrate,
+    selectedSectionId,
+    onSelectSection,
+    viewMode,
+    onChangeViewMode,
+    highlightPointId,
+    onHighlightPoint,
+    onSprintActiveChange,
+    zenMode = false,
+    onExitZenMode,
+    rightRail,
+    onRecordAnswer,
+    onToggleBookmark,
+  }) => {
+    const [filterMode, setFilterMode] = useState<PracticeFilterMode>('all');
+    const [shuffleOrder, setShuffleOrder] = useState(false);
+    const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
+    const [sprintQuestions, setSprintQuestions] = useState<Question[] | null>(null);
 
-  const handleSelectSection = (secId: string) => {
-    onSelectSection(secId);
-    setSprintQuestions(null);
-    onSprintActiveChange?.(false);
-    onHighlightPoint(null);
-    onChangeViewMode('notes');
-    setFilterMode('all');
-    setMobileTreeOpen(false);
-  };
+    const questionsBySection = useMemo(() => {
+      const map = new Map<string, Question[]>();
+      for (const q of questions) {
+        const list = map.get(q.sectionId);
+        if (list) list.push(q);
+        else map.set(q.sectionId, [q]);
+      }
+      return map;
+    }, [questions]);
 
-  const handleJumpToNote = (sectionId: string, pointId?: string) => {
-    if (sectionId && sectionId !== currentInfo.section.id) {
-      onSelectSection(sectionId);
-    }
-    setSprintQuestions(null);
-    onSprintActiveChange?.(false);
-    onChangeViewMode('notes');
-    onHighlightPoint(pointId ?? null);
-  };
+    const orderedSections = useMemo(
+      () => chapters.flatMap((ch) => ch.sections.map((sec) => ({ chapter: ch, section: sec }))),
+      [chapters],
+    );
 
-  const handleQuickSprint = () => {
-    setSprintQuestions(buildQuickSprintQuestions(allQuestions, records));
-    onSprintActiveChange?.(true);
-  };
-
-  const filterChips: { id: PracticeFilterMode; label: string; count: number }[] = [
-    { id: 'all', label: '全部', count: sectionQuestions.length },
-    ...(counts.unanswered > 0 && counts.unanswered < sectionQuestions.length
-      ? [{ id: 'unanswered' as const, label: '未做', count: counts.unanswered }]
-      : []),
-    ...(counts.multiple > 0
-      ? [{ id: 'multiple' as const, label: '多选', count: counts.multiple }]
-      : []),
-    ...(counts.judge > 0 ? [{ id: 'judge' as const, label: '判断', count: counts.judge }] : []),
-    ...(counts.wrong > 0 ? [{ id: 'wrong' as const, label: '错题', count: counts.wrong }] : []),
-  ];
-
-  const modeTabs: SmoothTabItem[] = useMemo(() => {
-    const items: SmoothTabItem[] = [{ id: 'notes', title: '背诵要点', icon: BookOpen }];
-    if (sectionQuestions.length > 0) {
-      items.push({
-        id: 'practice',
-        title: '刷题练习',
-        icon: PenLine,
-        badge: sectionQuestions.length,
+    const sectionLookup = useMemo(() => {
+      const map = new Map<string, { chapter: ChapterMeta; section: SectionMeta; idx: number }>();
+      orderedSections.forEach((item, idx) => {
+        map.set(item.section.id, { ...item, idx });
       });
-    }
-    return items;
-  }, [sectionQuestions.length]);
+      return map;
+    }, [orderedSections]);
 
-  const activeViewMode = sectionQuestions.length === 0 ? 'notes' : viewMode;
+    const currentInfo = sectionLookup.get(selectedSectionId) ?? { ...orderedSections[0], idx: 0 };
 
-  return (
-    <div className="mx-auto max-w-[1380px] space-y-4 px-4 py-5 sm:px-6">
-      {!zenMode && (
-        <DailyMomentumBar
-          stats={dailyStats}
-          onCycleGoal={onCycleDailyGoal}
-          onQuickSprint={handleQuickSprint}
-        />
-      )}
+    const nextSectionItem =
+      currentInfo.idx + 1 < orderedSections.length ? orderedSections[currentInfo.idx + 1] : null;
 
-      {sprintQuestions ? (
-        <div className="mx-auto max-w-3xl">
-          <PracticeView
-            title="3 分钟智能快刷（精选 10 题）"
-            questions={sprintQuestions}
-            records={records}
-            notesMap={notesMap}
-            source="practice"
-            soundEnabled={soundEnabled}
-            autoAdvance={autoAdvance}
-            onToggleAutoAdvance={onToggleAutoAdvance}
-            onJumpToNote={handleJumpToNote}
-            onCelebrate={onCelebrate}
-            onRecordAnswer={onRecordAnswer}
-            onToggleBookmark={onToggleBookmark}
-            exitLabel="返回章节学习"
-            onExit={() => {
-              setSprintQuestions(null);
-              onSprintActiveChange?.(false);
-            }}
+    const sectionQuestions = useMemo(
+      () => questionsBySection.get(currentInfo.section.id) ?? [],
+      [questionsBySection, currentInfo.section.id],
+    );
+
+    const counts = useMemo(() => {
+      let unanswered = 0;
+      let judge = 0;
+      let single = 0;
+      let multiple = 0;
+      let wrong = 0;
+      for (const q of sectionQuestions) {
+        const rec = records[q.id];
+        if (!rec || rec.attempts === 0) unanswered += 1;
+        if (q.type === 'judge') judge += 1;
+        else if (q.type === 'single') single += 1;
+        else multiple += 1;
+        if (rec?.inWrongBook) wrong += 1;
+      }
+      return { unanswered, judge, single, multiple, wrong };
+    }, [sectionQuestions, records]);
+
+    const practiceQuestions = useMemo(() => {
+      let list = sectionQuestions;
+      if (filterMode === 'unanswered') {
+        list = sectionQuestions.filter((q) => !records[q.id] || records[q.id].attempts === 0);
+      } else if (filterMode === 'judge') {
+        list = sectionQuestions.filter((q) => q.type === 'judge');
+      } else if (filterMode === 'single') {
+        list = sectionQuestions.filter((q) => q.type === 'single');
+      } else if (filterMode === 'multiple') {
+        list = sectionQuestions.filter((q) => q.type === 'multiple');
+      } else if (filterMode === 'wrong') {
+        list = sectionQuestions.filter((q) => records[q.id]?.inWrongBook);
+      }
+      return shuffleOrder ? shuffleArray(list) : list;
+    }, [sectionQuestions, filterMode, shuffleOrder, records]);
+
+    // Resume cursor: only in ordered 'all' mode
+    const initialQuestionId = useMemo(() => {
+      if (filterMode !== 'all' || shuffleOrder || practiceQuestions.length === 0) return undefined;
+      const savedId = sectionCursors[currentInfo.section.id];
+      if (savedId) {
+        const match = practiceQuestions.find((q) => q.id === savedId);
+        if (match && (!records[match.id] || records[match.id].attempts === 0)) {
+          return match.id;
+        }
+      }
+      const firstUnattempted = practiceQuestions.find(
+        (q) => !records[q.id] || records[q.id].attempts === 0,
+      );
+      return firstUnattempted?.id;
+    }, [
+      filterMode,
+      shuffleOrder,
+      practiceQuestions,
+      sectionCursors,
+      currentInfo.section.id,
+      records,
+    ]);
+
+    const handleSelectSection = (secId: string) => {
+      onSelectSection(secId);
+      setSprintQuestions(null);
+      onSprintActiveChange?.(false);
+      onHighlightPoint(null);
+      onChangeViewMode('notes');
+      setFilterMode('all');
+      setMobileTreeOpen(false);
+    };
+
+    const handleJumpToNote = (sectionId: string, pointId?: string) => {
+      if (sectionId && sectionId !== currentInfo.section.id) {
+        onSelectSection(sectionId);
+      }
+      setSprintQuestions(null);
+      onSprintActiveChange?.(false);
+      onChangeViewMode('notes');
+      onHighlightPoint(pointId ?? null);
+    };
+
+    const handleQuickSprint = () => {
+      setSprintQuestions(buildQuickSprintQuestions(allQuestions, records));
+      onSprintActiveChange?.(true);
+    };
+
+    const filterChips: { id: PracticeFilterMode; label: string; count: number }[] = [
+      { id: 'all', label: '全部', count: sectionQuestions.length },
+      ...(counts.unanswered > 0 && counts.unanswered < sectionQuestions.length
+        ? [{ id: 'unanswered' as const, label: '未做', count: counts.unanswered }]
+        : []),
+      ...(counts.multiple > 0
+        ? [{ id: 'multiple' as const, label: '多选', count: counts.multiple }]
+        : []),
+      ...(counts.judge > 0 ? [{ id: 'judge' as const, label: '判断', count: counts.judge }] : []),
+      ...(counts.wrong > 0 ? [{ id: 'wrong' as const, label: '错题', count: counts.wrong }] : []),
+    ];
+
+    const modeTabs: SmoothTabItem[] = useMemo(() => {
+      const items: SmoothTabItem[] = [{ id: 'notes', title: '背诵要点', icon: BookOpen }];
+      if (sectionQuestions.length > 0) {
+        items.push({
+          id: 'practice',
+          title: '刷题练习',
+          icon: PenLine,
+          badge: sectionQuestions.length,
+        });
+      }
+      return items;
+    }, [sectionQuestions.length]);
+
+    const activeViewMode = sectionQuestions.length === 0 ? 'notes' : viewMode;
+
+    return (
+      <div className="mx-auto max-w-[1380px] space-y-4 px-4 py-5 sm:px-6">
+        {!zenMode && (
+          <DailyMomentumBar
+            stats={dailyStats}
+            onCycleGoal={onCycleDailyGoal}
+            onQuickSprint={handleQuickSprint}
           />
-        </div>
-      ) : (
-        <>
-          {zenMode && (
-            <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-full border border-black/[0.1] bg-zinc-50/90 px-3.5 py-1.5 text-xs dark:border-white/[0.12] dark:bg-zinc-900/70">
-              <span className="flex min-w-0 items-center gap-2 text-zinc-600 dark:text-zinc-300">
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
-                />
-                <span className="truncate font-medium">
-                  专注模式 · {currentInfo.chapter.title} · {currentInfo.section.title}
+        )}
+
+        {sprintQuestions ? (
+          <div className="mx-auto max-w-3xl">
+            <PracticeView
+              title="3 分钟智能快刷（精选 10 题）"
+              questions={sprintQuestions}
+              records={records}
+              notesMap={notesMap}
+              source="practice"
+              soundEnabled={soundEnabled}
+              autoAdvance={autoAdvance}
+              onToggleAutoAdvance={onToggleAutoAdvance}
+              onJumpToNote={handleJumpToNote}
+              onCelebrate={onCelebrate}
+              onRecordAnswer={onRecordAnswer}
+              onToggleBookmark={onToggleBookmark}
+              exitLabel="返回章节学习"
+              onExit={() => {
+                setSprintQuestions(null);
+                onSprintActiveChange?.(false);
+              }}
+            />
+          </div>
+        ) : (
+          <>
+            {zenMode && (
+              <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-full border border-black/[0.1] bg-zinc-50/90 px-3.5 py-1.5 text-xs dark:border-white/[0.12] dark:bg-zinc-900/70">
+                <span className="flex min-w-0 items-center gap-2 text-zinc-600 dark:text-zinc-300">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
+                  />
+                  <span className="truncate font-medium">
+                    专注模式 · {currentInfo.chapter.title} · {currentInfo.section.title}
+                  </span>
                 </span>
-              </span>
-              {onExitZenMode && (
-                <button
-                  type="button"
-                  onClick={onExitZenMode}
-                  className={cn(
-                    'inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-white',
-                    FOCUS_RING,
-                  )}
-                >
-                  <Minimize2 aria-hidden="true" className="size-3" />
-                  <span>退出专注</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Mobile Drawer Trigger */}
-          {!zenMode && (
-            <div className="flex items-center justify-between gap-3 lg:hidden">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setMobileTreeOpen(true)}
-                className="shrink-0 gap-1.5"
-              >
-                <Menu aria-hidden="true" className="size-3.5" />
-                <span>目录</span>
-              </Button>
-              <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                {currentInfo.chapter.title} · {currentInfo.section.title}
-              </span>
-            </div>
-          )}
-
-          {/* Mobile BUI Drawer */}
-          <SidebarDrawer
-            open={mobileTreeOpen}
-            onClose={() => setMobileTreeOpen(false)}
-            chapters={chapters}
-            banks={banks}
-            activeBank={activeBank}
-            onChangeBank={onChangeBank}
-            dedupeEnabled={dedupeEnabled}
-            onToggleDedupe={onToggleDedupe}
-            rawAllCount={rawAllCount}
-            dedupedAllCount={dedupedAllCount}
-            questionsBySection={questionsBySection}
-            records={records}
-            selectedSectionId={currentInfo.section.id}
-            onSelectSection={handleSelectSection}
-          />
-
-          <div
-            className={
-              zenMode
-                ? 'mx-auto max-w-3xl'
-                : rightRail
-                  ? 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)] xl:grid-cols-[256px_minmax(0,1fr)_236px] min-[1380px]:grid-cols-[272px_minmax(0,1fr)_252px]'
-                  : 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)] min-[1380px]:grid-cols-[272px_minmax(0,1fr)]'
-            }
-          >
-            {/* Desktop Sidebar */}
-            {!zenMode && (
-              <div className="hidden lg:sticky lg:top-20 lg:block lg:h-[calc(100vh-6.5rem)]">
-                <SidebarTree
-                  chapters={chapters}
-                  banks={banks}
-                  activeBank={activeBank}
-                  onChangeBank={onChangeBank}
-                  dedupeEnabled={dedupeEnabled}
-                  onToggleDedupe={onToggleDedupe}
-                  rawAllCount={rawAllCount}
-                  dedupedAllCount={dedupedAllCount}
-                  questionsBySection={questionsBySection}
-                  records={records}
-                  selectedSectionId={currentInfo.section.id}
-                  onSelectSection={handleSelectSection}
-                />
+                {onExitZenMode && (
+                  <button
+                    type="button"
+                    onClick={onExitZenMode}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-white',
+                      FOCUS_RING,
+                    )}
+                  >
+                    <Minimize2 aria-hidden="true" className="size-3" />
+                    <span>退出专注</span>
+                  </button>
+                )}
               </div>
             )}
 
-            {/* Main Focus Area: 1 Mode at a Time */}
-            <div className="min-w-0 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <SmoothTabs
-                  items={modeTabs}
-                  value={activeViewMode}
-                  label="学习模式"
-                  onChange={(id) => {
-                    onHighlightPoint(null);
-                    onChangeViewMode(id as 'notes' | 'practice');
-                  }}
-                />
+            {/* Mobile Drawer Trigger */}
+            {!zenMode && (
+              <div className="flex items-center justify-between gap-3 lg:hidden">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMobileTreeOpen(true)}
+                  className="shrink-0 gap-1.5"
+                >
+                  <Menu aria-hidden="true" className="size-3.5" />
+                  <span>目录</span>
+                </Button>
+                <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                  {currentInfo.chapter.title} · {currentInfo.section.title}
+                </span>
+              </div>
+            )}
 
-                {activeViewMode === 'practice' && sectionQuestions.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {filterChips.map((chip) => {
-                      const active = filterMode === chip.id;
-                      return (
-                        <button
-                          key={chip.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setFilterMode(chip.id)}
-                          className={cn(
-                            'rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors duration-150',
-                            active
-                              ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900'
-                              : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100',
-                            FOCUS_RING,
-                          )}
-                        >
-                          {chip.label} {chip.count}
-                        </button>
-                      );
-                    })}
+            {/* Mobile BUI Drawer */}
+            <SidebarDrawer
+              open={mobileTreeOpen}
+              onClose={() => setMobileTreeOpen(false)}
+              chapters={chapters}
+              banks={banks}
+              activeBank={activeBank}
+              onChangeBank={onChangeBank}
+              dedupeEnabled={dedupeEnabled}
+              onToggleDedupe={onToggleDedupe}
+              rawAllCount={rawAllCount}
+              dedupedAllCount={dedupedAllCount}
+              questionsBySection={questionsBySection}
+              records={records}
+              selectedSectionId={currentInfo.section.id}
+              onSelectSection={handleSelectSection}
+            />
 
-                    <Button
-                      variant={shuffleOrder ? 'default' : 'outline'}
-                      size="pill"
-                      aria-pressed={shuffleOrder}
-                      onClick={() => setShuffleOrder((v) => !v)}
-                      className="h-7 gap-1 px-2.5 text-xs"
-                    >
-                      <Shuffle aria-hidden="true" className="size-3" />
-                      <span>随机</span>
-                    </Button>
-                  </div>
+            <div
+              className={
+                zenMode
+                  ? 'mx-auto max-w-3xl'
+                  : rightRail
+                    ? 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)] xl:grid-cols-[256px_minmax(0,1fr)_236px] min-[1380px]:grid-cols-[272px_minmax(0,1fr)_252px]'
+                    : 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)] min-[1380px]:grid-cols-[272px_minmax(0,1fr)]'
+              }
+            >
+              {/* Desktop Sidebar */}
+              {!zenMode && (
+                <div className="hidden lg:sticky lg:top-20 lg:block lg:h-[calc(100vh-6.5rem)]">
+                  <SidebarTree
+                    chapters={chapters}
+                    banks={banks}
+                    activeBank={activeBank}
+                    onChangeBank={onChangeBank}
+                    dedupeEnabled={dedupeEnabled}
+                    onToggleDedupe={onToggleDedupe}
+                    rawAllCount={rawAllCount}
+                    dedupedAllCount={dedupedAllCount}
+                    questionsBySection={questionsBySection}
+                    records={records}
+                    selectedSectionId={currentInfo.section.id}
+                    onSelectSection={handleSelectSection}
+                  />
+                </div>
+              )}
+
+              {/* Main Focus Area: 1 Mode at a Time */}
+              <div className="min-w-0 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <SmoothTabs
+                    items={modeTabs}
+                    value={activeViewMode}
+                    label="学习模式"
+                    onChange={(id) => {
+                      onHighlightPoint(null);
+                      onChangeViewMode(id as 'notes' | 'practice');
+                    }}
+                  />
+
+                  {activeViewMode === 'practice' && sectionQuestions.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {filterChips.map((chip) => {
+                        const active = filterMode === chip.id;
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setFilterMode(chip.id)}
+                            className={cn(
+                              'rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors duration-150',
+                              active
+                                ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900'
+                                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100',
+                              FOCUS_RING,
+                            )}
+                          >
+                            {chip.label} {chip.count}
+                          </button>
+                        );
+                      })}
+
+                      <Button
+                        variant={shuffleOrder ? 'default' : 'outline'}
+                        size="pill"
+                        aria-pressed={shuffleOrder}
+                        onClick={() => setShuffleOrder((v) => !v)}
+                        className="h-7 gap-1 px-2.5 text-xs"
+                      >
+                        <Shuffle aria-hidden="true" className="size-3" />
+                        <span>随机</span>
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {activeViewMode === 'notes' ? (
+                  <NotesCard
+                    key={currentInfo.section.id}
+                    chapterTitle={currentInfo.chapter.title}
+                    section={currentInfo.section}
+                    note={notesMap[currentInfo.section.id]}
+                    totalQuestions={sectionQuestions.length}
+                    masteredPoints={masteredPoints}
+                    soundEnabled={soundEnabled}
+                    highlightPointId={highlightPointId}
+                    onToggleMasteredPoint={onToggleMasteredPoint}
+                    onStartPractice={() => {
+                      setFilterMode('all');
+                      onHighlightPoint(null);
+                      onChangeViewMode('practice');
+                    }}
+                  />
+                ) : (
+                  <PracticeView
+                    title={`${currentInfo.chapter.title} · ${currentInfo.section.title}`}
+                    questions={practiceQuestions}
+                    records={records}
+                    notesMap={notesMap}
+                    source="practice"
+                    wrongBookMode={filterMode === 'wrong'}
+                    soundEnabled={soundEnabled}
+                    autoAdvance={autoAdvance}
+                    onToggleAutoAdvance={onToggleAutoAdvance}
+                    initialQuestionId={initialQuestionId}
+                    onIndexChange={(qid) => onUpdateSectionCursor(currentInfo.section.id, qid)}
+                    onJumpToNote={handleJumpToNote}
+                    onCelebrate={onCelebrate}
+                    onNextSection={
+                      nextSectionItem
+                        ? () => handleSelectSection(nextSectionItem.section.id)
+                        : undefined
+                    }
+                    nextSectionLabel={
+                      nextSectionItem ? `下一节：${nextSectionItem.section.title}` : undefined
+                    }
+                    onRecordAnswer={onRecordAnswer}
+                    onToggleBookmark={onToggleBookmark}
+                    exitLabel="回看笔记"
+                    onExit={() => onChangeViewMode('notes')}
+                  />
                 )}
               </div>
 
-              {activeViewMode === 'notes' ? (
-                <NotesCard
-                  key={currentInfo.section.id}
-                  chapterTitle={currentInfo.chapter.title}
-                  section={currentInfo.section}
-                  note={notesMap[currentInfo.section.id]}
-                  totalQuestions={sectionQuestions.length}
-                  masteredPoints={masteredPoints}
-                  soundEnabled={soundEnabled}
-                  highlightPointId={highlightPointId}
-                  onToggleMasteredPoint={onToggleMasteredPoint}
-                  onStartPractice={() => {
-                    setFilterMode('all');
-                    onHighlightPoint(null);
-                    onChangeViewMode('practice');
-                  }}
-                />
-              ) : (
-                <PracticeView
-                  title={`${currentInfo.chapter.title} · ${currentInfo.section.title}`}
-                  questions={practiceQuestions}
-                  records={records}
-                  notesMap={notesMap}
-                  source="practice"
-                  wrongBookMode={filterMode === 'wrong'}
-                  soundEnabled={soundEnabled}
-                  autoAdvance={autoAdvance}
-                  onToggleAutoAdvance={onToggleAutoAdvance}
-                  initialQuestionId={initialQuestionId}
-                  onIndexChange={(qid) => onUpdateSectionCursor(currentInfo.section.id, qid)}
-                  onJumpToNote={handleJumpToNote}
-                  onCelebrate={onCelebrate}
-                  onNextSection={
-                    nextSectionItem
-                      ? () => handleSelectSection(nextSectionItem.section.id)
-                      : undefined
-                  }
-                  nextSectionLabel={
-                    nextSectionItem ? `下一节：${nextSectionItem.section.title}` : undefined
-                  }
-                  onRecordAnswer={onRecordAnswer}
-                  onToggleBookmark={onToggleBookmark}
-                  exitLabel="回看笔记"
-                  onExit={() => onChangeViewMode('notes')}
-                />
+              {!zenMode && rightRail && (
+                <aside aria-label="学习雷达" className="hidden xl:block">
+                  <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-0.5">
+                    {rightRail}
+                  </div>
+                </aside>
               )}
             </div>
-
-            {!zenMode && rightRail && (
-              <aside aria-label="学习雷达" className="hidden xl:block">
-                <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-0.5">
-                  {rightRail}
-                </div>
-              </aside>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-};
+          </>
+        )}
+      </div>
+    );
+  },
+);

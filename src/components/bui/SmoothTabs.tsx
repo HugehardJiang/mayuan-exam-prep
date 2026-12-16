@@ -382,7 +382,10 @@ export function SmoothTabs({
         {/* Clipped active pill overlay: exact label contrast at every subpixel of the spring slide */}
         <div
           aria-hidden="true"
-          className={cn('pointer-events-none absolute inset-0 flex p-1', activeColor)}
+          className={cn(
+            'pointer-events-none absolute inset-0 flex p-1 will-change-[clip-path]',
+            activeColor,
+          )}
           ref={overlayRef}
           style={{ clipPath: 'inset(0 100% 0 0)' }}
         >

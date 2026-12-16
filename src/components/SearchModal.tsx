@@ -2,6 +2,7 @@ import { CornerDownLeft, Play, Search, X } from 'lucide-react';
 import React, {
   type KeyboardEvent,
   type ReactNode,
+  useDeferredValue,
   useEffect,
   useId,
   useLayoutEffect,
@@ -100,6 +101,7 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, 'open'>> = ({
   const optionId = (index: number) => `${uid}-option-${index}`;
 
   const [keyword, setKeyword] = useState('');
+  const deferredKeyword = useDeferredValue(keyword);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -111,9 +113,15 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, 'open'>> = ({
     return () => window.clearTimeout(id);
   }, []);
 
-  const terms = useMemo(() => keyword.trim().toLowerCase().split(/\s+/).filter(Boolean), [keyword]);
+  const terms = useMemo(
+    () => deferredKeyword.trim().toLowerCase().split(/\s+/).filter(Boolean),
+    [deferredKeyword],
+  );
 
-  const allMatches = useMemo(() => searchQuestions(questions, keyword, 180), [questions, keyword]);
+  const allMatches = useMemo(
+    () => searchQuestions(questions, deferredKeyword, 180),
+    [questions, deferredKeyword],
+  );
 
   const typeCounts = useMemo(() => {
     const counts: Record<TypeFilter, number> = {
@@ -140,7 +148,7 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, 'open'>> = ({
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list || highlighted < 0) return;
-    const row = document.getElementById(optionId(highlighted));
+    const row = document.getElementById(`${uid}-option-${highlighted}`);
     if (!row) return;
     const top = row.offsetTop;
     const bottom = top + row.offsetHeight;
@@ -149,7 +157,7 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, 'open'>> = ({
     } else if (bottom > list.scrollTop + list.clientHeight - 6) {
       list.scrollTop = bottom - list.clientHeight + 8;
     }
-  });
+  }, [highlighted, uid]);
 
   const handleOpenQuestion = (q: Question) => {
     onStartDrill(`搜题定位：「${keyword.trim()}」`, [q]);

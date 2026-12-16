@@ -21,11 +21,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FONT_SCALE_LABELS,
   POMODORO_PRESETS,
+  clearScratchpad,
+  copyScratchpad,
   formatMmSs,
-  type FocusToolsController,
+  resetPomo,
+  selectPomoPreset,
+  togglePomoRun,
+  updateScratchpad,
+  useHasScratchpadText,
+  usePomodoroRunning,
+  usePomodoroState,
+  useScratchpadState,
 } from '../hooks/useFocusTools';
-import { EASE_OUT, FOCUS_RING } from '../lib/motion';
-import { prefersReducedMotion } from '../lib/motion';
+import { EASE_OUT, FOCUS_RING, prefersReducedMotion } from '../lib/motion';
 import { cn } from '../lib/utils';
 import type { FontScale } from '../utils/storage';
 import { RollingNumber } from './bui';
@@ -33,7 +41,6 @@ import { RollingNumber } from './bui';
 const FONT_SCALE_OPTIONS: FontScale[] = ['normal', 'large', 'xlarge'];
 
 interface SharedDockProps {
-  focusTools: FocusToolsController;
   zenMode: boolean;
   fontScale: FontScale;
   isSprintActive: boolean;
@@ -61,119 +68,112 @@ interface DockButtonProps {
   onClick: () => void;
 }
 
-const DockButton: React.FC<DockButtonProps> = ({
-  icon: Icon,
-  label,
-  active = false,
-  isMode = false,
-  pressed,
-  badgeDot = false,
-  cornerTag,
-  expanded,
-  onClick,
-}) => {
-  const [tipOpen, setTipOpen] = useState(false);
+const DockButton: React.FC<DockButtonProps> = React.memo(
+  ({
+    icon: Icon,
+    label,
+    active = false,
+    isMode = false,
+    pressed,
+    badgeDot = false,
+    cornerTag,
+    expanded,
+    onClick,
+  }) => {
+    const [tipOpen, setTipOpen] = useState(false);
 
-  return (
-    <div className="relative flex size-9 shrink-0 items-center justify-center">
-      <AnimatePresence initial={false}>
-        {active && (
-          <motion.span
-            aria-hidden="true"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ duration: 0.16, ease: EASE_OUT }}
-            className="absolute inset-0 rounded-[10px] bg-zinc-900 dark:bg-zinc-100"
-          />
-        )}
-      </AnimatePresence>
+    return (
+      <div className="relative flex size-9 shrink-0 items-center justify-center">
+        <AnimatePresence initial={false}>
+          {active && (
+            <motion.span
+              aria-hidden="true"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: 0.16, ease: EASE_OUT }}
+              className="absolute inset-0 rounded-[10px] bg-zinc-900 dark:bg-zinc-100"
+            />
+          )}
+        </AnimatePresence>
 
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={pressed ?? (isMode ? active : undefined)}
-        aria-expanded={expanded}
-        title={label}
-        onClick={onClick}
-        onPointerEnter={() => setTipOpen(true)}
-        onPointerLeave={() => setTipOpen(false)}
-        onFocus={(e) => {
-          if (e.currentTarget.matches(':focus-visible')) {
-            setTipOpen(true);
-          }
-        }}
-        onBlur={() => setTipOpen(false)}
-        className={cn(
-          'relative flex size-9 items-center justify-center rounded-[10px] transition-colors duration-150 ease-out',
-          active
-            ? 'text-white dark:text-zinc-900'
-            : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
-          FOCUS_RING,
-        )}
-      >
-        <Icon aria-hidden="true" className="size-[17px]" strokeWidth={1.75} />
-        {badgeDot && (
-          <span
-            aria-hidden="true"
-            className={cn(
-              'absolute top-1.5 right-1.5 size-1.5 rounded-full',
-              active ? 'bg-[#7fa36b] dark:bg-[#5b7a4a]' : 'bg-[#5b7a4a] dark:bg-[#7fa36b]',
-            )}
-          />
-        )}
-        {cornerTag && (
-          <span
-            aria-hidden="true"
-            className={cn(
-              'bui-mono absolute -right-0.5 -bottom-0.5 rounded px-1 text-[9px] leading-3 font-semibold',
-              active
-                ? 'bg-white text-zinc-950 dark:bg-zinc-900 dark:text-white'
-                : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950',
-            )}
-          >
-            {cornerTag}
-          </span>
-        )}
-      </button>
+        <button
+          type="button"
+          aria-label={label}
+          aria-pressed={pressed ?? (isMode ? active : undefined)}
+          aria-expanded={expanded}
+          title={label}
+          onClick={onClick}
+          onPointerEnter={() => setTipOpen(true)}
+          onPointerLeave={() => setTipOpen(false)}
+          onFocus={(e) => {
+            if (e.currentTarget.matches(':focus-visible')) {
+              setTipOpen(true);
+            }
+          }}
+          onBlur={() => setTipOpen(false)}
+          className={cn(
+            'relative flex size-9 items-center justify-center rounded-[10px] transition-colors duration-150 ease-out',
+            active
+              ? 'text-white dark:text-zinc-900'
+              : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
+            FOCUS_RING,
+          )}
+        >
+          <Icon aria-hidden="true" className="size-[17px]" strokeWidth={1.75} />
+          {badgeDot && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute top-1.5 right-1.5 size-1.5 rounded-full',
+                active ? 'bg-[#7fa36b] dark:bg-[#5b7a4a]' : 'bg-[#5b7a4a] dark:bg-[#7fa36b]',
+              )}
+            />
+          )}
+          {cornerTag && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'bui-mono absolute -right-0.5 -bottom-0.5 rounded px-1 text-[9px] leading-3 font-semibold',
+                active
+                  ? 'bg-white text-zinc-950 dark:bg-zinc-900 dark:text-white'
+                  : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950',
+              )}
+            >
+              {cornerTag}
+            </span>
+          )}
+        </button>
 
-      <AnimatePresence>
-        {tipOpen && (
-          <motion.span
-            role="tooltip"
-            initial={{ opacity: 0, x: -4 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -4 }}
-            transition={{ duration: 0.14, ease: EASE_OUT }}
-            className="pointer-events-none absolute top-1/2 left-full z-30 ml-2.5 flex -translate-y-1/2 items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white shadow-md dark:border-zinc-700 dark:bg-zinc-100 dark:text-zinc-950"
-          >
-            <span>{label}</span>
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
+        <AnimatePresence>
+          {tipOpen && (
+            <motion.span
+              role="tooltip"
+              initial={{ opacity: 0, x: -4 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -4 }}
+              transition={{ duration: 0.14, ease: EASE_OUT }}
+              className="pointer-events-none absolute top-1/2 left-full z-30 ml-2.5 flex -translate-y-1/2 items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white shadow-md dark:border-zinc-700 dark:bg-zinc-100 dark:text-zinc-950"
+            >
+              <span>{label}</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  },
+);
 
 interface PomodoroPanelContentProps {
-  focusTools: FocusToolsController;
   onClose?: () => void;
   showHeader?: boolean;
 }
 
 const PomodoroPanelContent: React.FC<PomodoroPanelContentProps> = ({
-  focusTools,
   onClose,
   showHeader = true,
 }) => {
-  const {
-    pomoPresetMin,
-    pomoSecondsLeft,
-    pomoRunning,
-    selectPomoPreset,
-    togglePomoRun,
-    resetPomo,
-  } = focusTools;
+  const { pomoPresetMin, pomoSecondsLeft, pomoRunning } = usePomodoroState();
 
   return (
     <div>
@@ -281,18 +281,15 @@ const PomodoroPanelContent: React.FC<PomodoroPanelContentProps> = ({
 };
 
 interface ScratchpadPanelContentProps {
-  focusTools: FocusToolsController;
   onClose?: () => void;
   showHeader?: boolean;
 }
 
 const ScratchpadPanelContent: React.FC<ScratchpadPanelContentProps> = ({
-  focusTools,
   onClose,
   showHeader = true,
 }) => {
-  const { scratchpadText, copiedPad, updateScratchpad, copyScratchpad, clearScratchpad } =
-    focusTools;
+  const { scratchpadText, copiedPad } = useScratchpadState();
 
   return (
     <div>
@@ -398,395 +395,447 @@ function useDismissOnOutsideAndEscape(
   }, [active, containerRef, onDismiss]);
 }
 
-export const LeftFocusDock: React.FC<LeftFocusDockProps> = ({
-  focusTools,
-  zenMode,
-  fontScale,
-  isSprintActive,
-  onToggleZenMode,
-  onCycleFontScale,
-  onQuickSprint,
-}) => {
-  const [pomoOpen, setPomoOpen] = useState(false);
-  const [scratchpadOpen, setScratchpadOpen] = useState(false);
-  const [showScrollTop, setShowScrollTop] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.scrollY > 240,
-  );
-  const dockRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const onScroll = () => setShowScrollTop(window.scrollY > 240);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  const closePopovers = useCallback(() => {
-    setPomoOpen(false);
-    setScratchpadOpen(false);
-  }, []);
-
-  useDismissOnOutsideAndEscape(pomoOpen || scratchpadOpen, dockRef, closePopovers);
-
-  const scrollToTop = useCallback(() => {
-    window.scrollTo({
-      top: 0,
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
-  }, []);
-
-  const fontMeta = FONT_SCALE_LABELS[fontScale];
+const PomodoroDockItem: React.FC<{
+  open: boolean;
+  onToggle: () => void;
+  onOpen: () => void;
+  onClose: () => void;
+}> = React.memo(({ open, onToggle, onOpen, onClose }) => {
+  const { pomoRunning, pomoSecondsLeft } = usePomodoroState();
 
   return (
-    <aside
-      ref={dockRef}
-      aria-label="专注学习工具栏"
-      className="fixed top-1/2 left-[max(16px,calc(50%-732px))] z-20 hidden -translate-y-1/2 flex-col items-center gap-1 rounded-2xl border border-black/[0.12] bg-white/95 p-1.5 shadow-sm backdrop-blur min-[1500px]:flex dark:border-white/[0.14] dark:bg-zinc-950/95"
-    >
-      {/* 1. Pomodoro Focus Timer */}
-      <div className="relative flex flex-col items-center">
-        <DockButton
-          icon={Timer}
-          label={
-            focusTools.pomoRunning
-              ? `番茄专注中 ${formatMmSs(focusTools.pomoSecondsLeft)}`
-              : '番茄钟专注计时器'
-          }
-          active={pomoOpen}
-          expanded={pomoOpen}
-          badgeDot={focusTools.pomoRunning}
-          onClick={() => {
-            setScratchpadOpen(false);
-            setPomoOpen((v) => !v);
-          }}
-        />
-
-        <AnimatePresence>
-          {focusTools.pomoRunning && (
-            <motion.button
-              type="button"
-              onClick={() => {
-                setScratchpadOpen(false);
-                setPomoOpen(true);
-              }}
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 22 }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.16, ease: EASE_OUT }}
-              title="点击展开番茄钟控制面板"
-              className={cn(
-                'mt-0.5 inline-flex items-center gap-1 overflow-hidden rounded-full border border-zinc-200 bg-zinc-50 px-1.5 text-[10px] font-semibold text-zinc-800 tabular-nums dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200',
-                FOCUS_RING,
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className="size-1.5 shrink-0 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
-              />
-              <span className="bui-mono">{formatMmSs(focusTools.pomoSecondsLeft)}</span>
-            </motion.button>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {pomoOpen && (
-            <motion.div
-              role="dialog"
-              aria-label="番茄钟专注计时器"
-              initial={{ opacity: 0, x: -6, scale: 0.98 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -6, scale: 0.98 }}
-              transition={{ duration: 0.18, ease: EASE_OUT }}
-              className="absolute top-0 left-full z-30 ml-3 max-h-[calc(100vh-5rem)] w-[256px] overflow-y-auto rounded-2xl border border-black/[0.12] bg-white p-4 shadow-lg dark:border-white/[0.14] dark:bg-zinc-950"
-            >
-              <PomodoroPanelContent focusTools={focusTools} onClose={() => setPomoOpen(false)} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* 2. Zen Mode */}
+    <div className="relative flex flex-col items-center">
       <DockButton
-        icon={zenMode ? Minimize2 : Maximize2}
-        label={zenMode ? '退出极简专注模式' : '极简专注模式'}
-        isMode
-        active={zenMode}
-        pressed={zenMode}
-        onClick={onToggleZenMode}
+        icon={Timer}
+        label={pomoRunning ? `番茄专注中 ${formatMmSs(pomoSecondsLeft)}` : '番茄钟专注计时器'}
+        active={open}
+        expanded={open}
+        badgeDot={pomoRunning}
+        onClick={onToggle}
       />
 
-      {/* 3. Reading Font Scale */}
-      <DockButton
-        icon={Type}
-        label={`阅读字号：${fontMeta.label}`}
-        active={fontScale !== 'normal'}
-        cornerTag={fontScale === 'normal' ? undefined : fontMeta.short}
-        onClick={onCycleFontScale}
-      />
-
-      <div
-        aria-hidden="true"
-        className="my-0.5 w-6 border-t border-zinc-200 dark:border-zinc-800"
-      />
-
-      {/* 4. 3-Minute Quick Sprint */}
-      <DockButton
-        icon={Zap}
-        label="3 分钟智能快刷"
-        active={isSprintActive}
-        onClick={onQuickSprint}
-      />
-
-      {/* 5. Exam Scratchpad */}
-      <div className="relative flex flex-col items-center">
-        <DockButton
-          icon={StickyNote}
-          label="考前速记便签"
-          active={scratchpadOpen}
-          expanded={scratchpadOpen}
-          badgeDot={focusTools.scratchpadText.trim().length > 0}
-          onClick={() => {
-            setPomoOpen(false);
-            setScratchpadOpen((v) => !v);
-          }}
-        />
-
-        <AnimatePresence>
-          {scratchpadOpen && (
-            <motion.div
-              role="dialog"
-              aria-label="考前速记便签"
-              initial={{ opacity: 0, x: -6, scale: 0.98 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -6, scale: 0.98 }}
-              transition={{ duration: 0.18, ease: EASE_OUT }}
-              className="absolute bottom-0 left-full z-30 ml-3 max-h-[calc(100vh-5rem)] w-[272px] overflow-y-auto rounded-2xl border border-black/[0.12] bg-white p-4 shadow-lg dark:border-white/[0.14] dark:bg-zinc-950"
-            >
-              <ScratchpadPanelContent
-                focusTools={focusTools}
-                onClose={() => setScratchpadOpen(false)}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* 6. Back to Top (strictly fixed numeric height: 44) */}
       <AnimatePresence>
-        {showScrollTop && (
-          <motion.div
-            initial={{ opacity: 0, height: 0, scale: 0.9, overflow: 'hidden' }}
-            animate={{
-              opacity: 1,
-              height: 44,
-              scale: 1,
-              transitionEnd: { overflow: 'visible' },
-            }}
-            exit={{ opacity: 0, height: 0, scale: 0.9, overflow: 'hidden' }}
-            transition={{ duration: 0.18, ease: EASE_OUT }}
-            className="flex flex-col items-center gap-1"
+        {pomoRunning && (
+          <motion.button
+            type="button"
+            onClick={onOpen}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 22 }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.16, ease: EASE_OUT }}
+            title="点击展开番茄钟控制面板"
+            className={cn(
+              'mt-0.5 inline-flex items-center gap-1 overflow-hidden rounded-full border border-zinc-200 bg-zinc-50 px-1.5 text-[10px] font-semibold text-zinc-800 tabular-nums dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200',
+              FOCUS_RING,
+            )}
           >
-            <div
-              aria-hidden="true"
-              className="my-0.5 w-6 border-t border-zinc-200 dark:border-zinc-800"
-            />
-            <DockButton icon={ArrowUp} label="回到顶部" onClick={scrollToTop} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </aside>
-  );
-};
-
-export const HeaderToolsPopover: React.FC<HeaderToolsPopoverProps> = ({
-  focusTools,
-  zenMode,
-  fontScale,
-  isSprintActive,
-  onToggleZenMode,
-  onSelectFontScale,
-  onQuickSprint,
-}) => {
-  const [open, setOpen] = useState(false);
-  const [activeToolTab, setActiveToolTab] = useState<'pomo' | 'pad'>('pomo');
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  const close = useCallback(() => setOpen(false), []);
-  useDismissOnOutsideAndEscape(open, containerRef, close);
-
-  const hasActiveBadge =
-    zenMode || fontScale !== 'normal' || focusTools.scratchpadText.trim().length > 0;
-
-  return (
-    <div ref={containerRef} className="relative min-[1500px]:hidden">
-      {focusTools.pomoRunning ? (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-label={`学习工具（番茄专注中 ${formatMmSs(focusTools.pomoSecondsLeft)}）`}
-          title="学习工具"
-          className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-semibold text-zinc-800 tabular-nums transition-colors duration-150 hover:border-zinc-300 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700',
-            FOCUS_RING,
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
-          />
-          <Timer aria-hidden="true" className="size-3.5" />
-          <span className="bui-mono text-[11px]">{formatMmSs(focusTools.pomoSecondsLeft)}</span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-label="学习工具"
-          title="学习工具（字号 · 专注 · 番茄钟 · 便签）"
-          className={cn(
-            'relative flex size-8 items-center justify-center rounded-lg border border-transparent text-zinc-600 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
-            open && 'bg-zinc-100 text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50',
-            FOCUS_RING,
-          )}
-        >
-          <SlidersHorizontal aria-hidden="true" className="size-4" />
-          {hasActiveBadge && (
             <span
               aria-hidden="true"
-              className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
+              className="size-1.5 shrink-0 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
             />
-          )}
-        </button>
-      )}
+            <span className="bui-mono">{formatMmSs(pomoSecondsLeft)}</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {open && (
           <motion.div
             role="dialog"
-            aria-label="学习工具箱"
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: EASE_OUT }}
-            className="fixed top-14 right-4 z-40 mt-2 max-h-[calc(100vh-5rem)] w-[min(320px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-black/[0.12] bg-white p-3.5 shadow-xl sm:absolute sm:top-full sm:right-0 sm:w-[300px] sm:max-w-[calc(100vw-2rem)] dark:border-white/[0.14] dark:bg-zinc-950"
+            aria-label="番茄钟专注计时器"
+            initial={{ opacity: 0, x: -6, scale: 0.98 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -6, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
+            className="absolute top-0 left-full z-30 ml-3 max-h-[calc(100vh-5rem)] w-[256px] overflow-y-auto rounded-2xl border border-black/[0.12] bg-white p-4 shadow-lg dark:border-white/[0.14] dark:bg-zinc-950"
           >
-            {/* Quick Settings Row */}
-            <div className="space-y-2.5 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                  阅读字号
-                </span>
-                <div className="grid grid-cols-3 gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
-                  {FONT_SCALE_OPTIONS.map((scale) => {
-                    const selected = fontScale === scale;
-                    return (
-                      <button
-                        key={scale}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => onSelectFontScale(scale)}
-                        className={cn(
-                          'bui-mono rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors duration-150',
-                          selected
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                            : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100',
-                          FOCUS_RING,
-                        )}
-                      >
-                        {FONT_SCALE_LABELS[scale].short}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  aria-pressed={zenMode}
-                  onClick={onToggleZenMode}
-                  className={cn(
-                    'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors duration-150',
-                    zenMode
-                      ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-white',
-                    FOCUS_RING,
-                  )}
-                >
-                  {zenMode ? (
-                    <Minimize2 aria-hidden="true" className="size-3.5" />
-                  ) : (
-                    <Maximize2 aria-hidden="true" className="size-3.5" />
-                  )}
-                  <span>{zenMode ? '退出专注' : '专注模式'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onQuickSprint();
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors duration-150',
-                    isSprintActive
-                      ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-white',
-                    FOCUS_RING,
-                  )}
-                >
-                  <Zap aria-hidden="true" className="size-3.5" />
-                  <span>3分钟快刷</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Tabbed Detail Panel */}
-            <div className="mt-3">
-              <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-800 dark:bg-zinc-900">
-                <button
-                  type="button"
-                  aria-pressed={activeToolTab === 'pomo'}
-                  onClick={() => setActiveToolTab('pomo')}
-                  className={cn(
-                    'inline-flex items-center justify-center gap-1.5 rounded-lg py-1 text-xs font-medium transition-colors duration-150',
-                    activeToolTab === 'pomo'
-                      ? 'bg-zinc-900 text-white shadow-2xs dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100',
-                    FOCUS_RING,
-                  )}
-                >
-                  <Timer aria-hidden="true" className="size-3.5" />
-                  <span>番茄钟</span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={activeToolTab === 'pad'}
-                  onClick={() => setActiveToolTab('pad')}
-                  className={cn(
-                    'inline-flex items-center justify-center gap-1.5 rounded-lg py-1 text-xs font-medium transition-colors duration-150',
-                    activeToolTab === 'pad'
-                      ? 'bg-zinc-900 text-white shadow-2xs dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100',
-                    FOCUS_RING,
-                  )}
-                >
-                  <StickyNote aria-hidden="true" className="size-3.5" />
-                  <span>速记便签</span>
-                </button>
-              </div>
-
-              {activeToolTab === 'pomo' ? (
-                <PomodoroPanelContent focusTools={focusTools} showHeader={false} />
-              ) : (
-                <ScratchpadPanelContent focusTools={focusTools} showHeader={false} />
-              )}
-            </div>
+            <PomodoroPanelContent onClose={onClose} />
           </motion.div>
         )}
       </AnimatePresence>
     </div>
   );
+});
+
+const ScratchpadDockItem: React.FC<{
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}> = React.memo(({ open, onToggle, onClose }) => {
+  const hasScratchpad = useHasScratchpadText();
+
+  return (
+    <div className="relative flex flex-col items-center">
+      <DockButton
+        icon={StickyNote}
+        label="考前速记便签"
+        active={open}
+        expanded={open}
+        badgeDot={hasScratchpad}
+        onClick={onToggle}
+      />
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="dialog"
+            aria-label="考前速记便签"
+            initial={{ opacity: 0, x: -6, scale: 0.98 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -6, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
+            className="absolute bottom-0 left-full z-30 ml-3 max-h-[calc(100vh-5rem)] w-[272px] overflow-y-auto rounded-2xl border border-black/[0.12] bg-white p-4 shadow-lg dark:border-white/[0.14] dark:bg-zinc-950"
+          >
+            <ScratchpadPanelContent onClose={onClose} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+});
+
+export const LeftFocusDock: React.FC<LeftFocusDockProps> = React.memo(
+  ({ zenMode, fontScale, isSprintActive, onToggleZenMode, onCycleFontScale, onQuickSprint }) => {
+    const [pomoOpen, setPomoOpen] = useState(false);
+    const [scratchpadOpen, setScratchpadOpen] = useState(false);
+    const [showScrollTop, setShowScrollTop] = useState<boolean>(
+      () => typeof window !== 'undefined' && window.scrollY > 240,
+    );
+    const dockRef = useRef<HTMLElement | null>(null);
+
+    useEffect(() => {
+      let ticking = false;
+      const onScroll = () => {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(() => {
+          ticking = false;
+          const next = window.scrollY > 240;
+          setShowScrollTop((prev) => (prev === next ? prev : next));
+        });
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      return () => window.removeEventListener('scroll', onScroll);
+    }, []);
+
+    const closePopovers = useCallback(() => {
+      setPomoOpen(false);
+      setScratchpadOpen(false);
+    }, []);
+
+    useDismissOnOutsideAndEscape(pomoOpen || scratchpadOpen, dockRef, closePopovers);
+
+    const scrollToTop = useCallback(() => {
+      window.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+    }, []);
+
+    const togglePomoPopover = useCallback(() => {
+      setScratchpadOpen(false);
+      setPomoOpen((v) => !v);
+    }, []);
+
+    const openPomoPopover = useCallback(() => {
+      setScratchpadOpen(false);
+      setPomoOpen(true);
+    }, []);
+
+    const closePomoPopover = useCallback(() => setPomoOpen(false), []);
+
+    const toggleScratchpadPopover = useCallback(() => {
+      setPomoOpen(false);
+      setScratchpadOpen((v) => !v);
+    }, []);
+
+    const closeScratchpadPopover = useCallback(() => setScratchpadOpen(false), []);
+
+    const fontMeta = FONT_SCALE_LABELS[fontScale];
+
+    return (
+      <aside
+        ref={dockRef}
+        aria-label="专注学习工具栏"
+        className="fixed top-1/2 left-[max(16px,calc(50%-732px))] z-20 hidden -translate-y-1/2 flex-col items-center gap-1 rounded-2xl border border-black/[0.12] bg-white/95 p-1.5 shadow-sm backdrop-blur min-[1500px]:flex dark:border-white/[0.14] dark:bg-zinc-950/95"
+      >
+        <PomodoroDockItem
+          open={pomoOpen}
+          onToggle={togglePomoPopover}
+          onOpen={openPomoPopover}
+          onClose={closePomoPopover}
+        />
+
+        <DockButton
+          icon={zenMode ? Minimize2 : Maximize2}
+          label={zenMode ? '退出极简专注模式' : '极简专注模式'}
+          isMode
+          active={zenMode}
+          pressed={zenMode}
+          onClick={onToggleZenMode}
+        />
+
+        <DockButton
+          icon={Type}
+          label={`阅读字号：${fontMeta.label}`}
+          active={fontScale !== 'normal'}
+          cornerTag={fontScale === 'normal' ? undefined : fontMeta.short}
+          onClick={onCycleFontScale}
+        />
+
+        <div
+          aria-hidden="true"
+          className="my-0.5 w-6 border-t border-zinc-200 dark:border-zinc-800"
+        />
+
+        <DockButton
+          icon={Zap}
+          label="3 分钟智能快刷"
+          active={isSprintActive}
+          onClick={onQuickSprint}
+        />
+
+        <ScratchpadDockItem
+          open={scratchpadOpen}
+          onToggle={toggleScratchpadPopover}
+          onClose={closeScratchpadPopover}
+        />
+
+        {/* Back to Top (strictly fixed numeric height: 44) */}
+        <AnimatePresence>
+          {showScrollTop && (
+            <motion.div
+              initial={{ opacity: 0, height: 0, scale: 0.9, overflow: 'hidden' }}
+              animate={{
+                opacity: 1,
+                height: 44,
+                scale: 1,
+                transitionEnd: { overflow: 'visible' },
+              }}
+              exit={{ opacity: 0, height: 0, scale: 0.9, overflow: 'hidden' }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
+              className="flex flex-col items-center gap-1"
+            >
+              <div
+                aria-hidden="true"
+                className="my-0.5 w-6 border-t border-zinc-200 dark:border-zinc-800"
+              />
+              <DockButton icon={ArrowUp} label="回到顶部" onClick={scrollToTop} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </aside>
+    );
+  },
+);
+
+const PomodoroRunningHeaderButton: React.FC<{
+  open: boolean;
+  onToggle: () => void;
+}> = ({ open, onToggle }) => {
+  const { pomoSecondsLeft } = usePomodoroState();
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-label={`学习工具（番茄专注中 ${formatMmSs(pomoSecondsLeft)}）`}
+      title="学习工具"
+      className={cn(
+        'inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-semibold text-zinc-800 tabular-nums transition-colors duration-150 hover:border-zinc-300 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700',
+        FOCUS_RING,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="size-1.5 shrink-0 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
+      />
+      <Timer aria-hidden="true" className="size-3.5" />
+      <span className="bui-mono text-[11px]">{formatMmSs(pomoSecondsLeft)}</span>
+    </button>
+  );
 };
+
+const HeaderToolsTrigger: React.FC<{
+  open: boolean;
+  zenMode: boolean;
+  fontScale: FontScale;
+  onToggle: () => void;
+}> = React.memo(({ open, zenMode, fontScale, onToggle }) => {
+  const pomoRunning = usePomodoroRunning();
+  const hasScratchpad = useHasScratchpadText();
+  const hasActiveBadge = zenMode || fontScale !== 'normal' || hasScratchpad;
+
+  if (pomoRunning) {
+    return <PomodoroRunningHeaderButton open={open} onToggle={onToggle} />;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-label="学习工具"
+      title="学习工具（字号 · 专注 · 番茄钟 · 便签）"
+      className={cn(
+        'relative flex size-8 items-center justify-center rounded-lg border border-transparent text-zinc-600 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
+        open && 'bg-zinc-100 text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50',
+        FOCUS_RING,
+      )}
+    >
+      <SlidersHorizontal aria-hidden="true" className="size-4" />
+      {hasActiveBadge && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
+        />
+      )}
+    </button>
+  );
+});
+
+export const HeaderToolsPopover: React.FC<HeaderToolsPopoverProps> = React.memo(
+  ({ zenMode, fontScale, isSprintActive, onToggleZenMode, onSelectFontScale, onQuickSprint }) => {
+    const [open, setOpen] = useState(false);
+    const [activeToolTab, setActiveToolTab] = useState<'pomo' | 'pad'>('pomo');
+    const containerRef = useRef<HTMLDivElement | null>(null);
+
+    const close = useCallback(() => setOpen(false), []);
+    const toggle = useCallback(() => setOpen((v) => !v), []);
+    useDismissOnOutsideAndEscape(open, containerRef, close);
+
+    return (
+      <div ref={containerRef} className="relative min-[1500px]:hidden">
+        <HeaderToolsTrigger open={open} zenMode={zenMode} fontScale={fontScale} onToggle={toggle} />
+
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              role="dialog"
+              aria-label="学习工具箱"
+              initial={{ opacity: 0, y: -4, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.98 }}
+              transition={{ duration: 0.16, ease: EASE_OUT }}
+              className="fixed top-14 right-4 z-40 mt-2 max-h-[calc(100vh-5rem)] w-[min(320px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-black/[0.12] bg-white p-3.5 shadow-xl sm:absolute sm:top-full sm:right-0 sm:w-[300px] sm:max-w-[calc(100vw-2rem)] dark:border-white/[0.14] dark:bg-zinc-950"
+            >
+              {/* Quick Settings Row */}
+              <div className="space-y-2.5 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    阅读字号
+                  </span>
+                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+                    {FONT_SCALE_OPTIONS.map((scale) => {
+                      const selected = fontScale === scale;
+                      return (
+                        <button
+                          key={scale}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => onSelectFontScale(scale)}
+                          className={cn(
+                            'bui-mono rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors duration-150',
+                            selected
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                              : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100',
+                            FOCUS_RING,
+                          )}
+                        >
+                          {FONT_SCALE_LABELS[scale].short}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={zenMode}
+                    onClick={onToggleZenMode}
+                    className={cn(
+                      'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors duration-150',
+                      zenMode
+                        ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-white',
+                      FOCUS_RING,
+                    )}
+                  >
+                    {zenMode ? (
+                      <Minimize2 aria-hidden="true" className="size-3.5" />
+                    ) : (
+                      <Maximize2 aria-hidden="true" className="size-3.5" />
+                    )}
+                    <span>{zenMode ? '退出专注' : '专注模式'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onQuickSprint();
+                      setOpen(false);
+                    }}
+                    className={cn(
+                      'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors duration-150',
+                      isSprintActive
+                        ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-white',
+                      FOCUS_RING,
+                    )}
+                  >
+                    <Zap aria-hidden="true" className="size-3.5" />
+                    <span>3分钟快刷</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Tabbed Detail Panel */}
+              <div className="mt-3">
+                <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-800 dark:bg-zinc-900">
+                  <button
+                    type="button"
+                    aria-pressed={activeToolTab === 'pomo'}
+                    onClick={() => setActiveToolTab('pomo')}
+                    className={cn(
+                      'inline-flex items-center justify-center gap-1.5 rounded-lg py-1 text-xs font-medium transition-colors duration-150',
+                      activeToolTab === 'pomo'
+                        ? 'bg-zinc-900 text-white shadow-2xs dark:bg-zinc-100 dark:text-zinc-950'
+                        : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100',
+                      FOCUS_RING,
+                    )}
+                  >
+                    <Timer aria-hidden="true" className="size-3.5" />
+                    <span>番茄钟</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={activeToolTab === 'pad'}
+                    onClick={() => setActiveToolTab('pad')}
+                    className={cn(
+                      'inline-flex items-center justify-center gap-1.5 rounded-lg py-1 text-xs font-medium transition-colors duration-150',
+                      activeToolTab === 'pad'
+                        ? 'bg-zinc-900 text-white shadow-2xs dark:bg-zinc-100 dark:text-zinc-950'
+                        : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100',
+                      FOCUS_RING,
+                    )}
+                  >
+                    <StickyNote aria-hidden="true" className="size-3.5" />
+                    <span>速记便签</span>
+                  </button>
+                </div>
+
+                {activeToolTab === 'pomo' ? (
+                  <PomodoroPanelContent showHeader={false} />
+                ) : (
+                  <ScratchpadPanelContent showHeader={false} />
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  },
+);

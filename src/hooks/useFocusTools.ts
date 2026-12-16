@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { playMilestoneSound, playSoftClick } from '../utils/sound';
 import { type FontScale, STORAGE_KEYS, loadScratchpad, saveScratchpad } from '../utils/storage';
 
@@ -28,122 +28,246 @@ export interface UseFocusToolsOptions {
   onNotify: (msg: string) => void;
 }
 
-export interface FocusToolsController {
+export interface PomodoroSnapshot {
   pomoPresetMin: PomodoroMinutes;
   pomoSecondsLeft: number;
   pomoRunning: boolean;
+}
+
+export interface ScratchpadSnapshot {
+  scratchpadText: string;
+  copiedPad: boolean;
+}
+
+export interface FocusToolsController extends PomodoroSnapshot, ScratchpadSnapshot {
   selectPomoPreset: (minutes: PomodoroMinutes) => void;
   togglePomoRun: () => void;
   resetPomo: () => void;
-  scratchpadText: string;
-  copiedPad: boolean;
   updateScratchpad: (value: string) => void;
   copyScratchpad: () => Promise<void>;
   clearScratchpad: () => void;
 }
 
-export function useFocusTools({
-  soundEnabled,
-  onNotify,
-}: UseFocusToolsOptions): FocusToolsController {
-  const [pomoPresetMin, setPomoPresetMin] = useState<PomodoroMinutes>(25);
-  const [pomoSecondsLeft, setPomoSecondsLeft] = useState(25 * 60);
-  const [pomoRunning, setPomoRunning] = useState(false);
+// --- Module-level isolated external store (prevents 1s timer ticks from re-rendering App) ---
+let runtimeConfig: UseFocusToolsOptions = {
+  soundEnabled: true,
+  onNotify: () => {},
+};
 
-  const [scratchpadText, setScratchpadText] = useState<string>(() => loadScratchpad());
-  const [copiedPad, setCopiedPad] = useState(false);
+let pomoSnap: PomodoroSnapshot = {
+  pomoPresetMin: 25,
+  pomoSecondsLeft: 25 * 60,
+  pomoRunning: false,
+};
 
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEYS.SCRATCHPAD) {
-        setScratchpadText(loadScratchpad());
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
+let padSnap: ScratchpadSnapshot = {
+  scratchpadText: typeof window !== 'undefined' ? loadScratchpad() : '',
+  copiedPad: false,
+};
 
-  useEffect(() => {
-    if (!pomoRunning) return;
-    const id = window.setInterval(() => {
-      setPomoSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setPomoRunning(false);
-          playMilestoneSound(soundEnabled);
-          onNotify(
-            pomoPresetMin === 5
-              ? '休息时间结束，继续高效备考'
-              : `已完成 ${pomoPresetMin} 分钟番茄专注，休息一下吧`,
-          );
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [pomoRunning, pomoPresetMin, soundEnabled, onNotify]);
+const pomoListeners = new Set<() => void>();
+const padListeners = new Set<() => void>();
+let pomoTimerId: number | null = null;
+let copiedResetTimerId: number | null = null;
+let storageListenerBound = false;
 
-  const selectPomoPreset = useCallback(
-    (minutes: PomodoroMinutes) => {
-      playSoftClick(soundEnabled);
-      setPomoRunning(false);
-      setPomoPresetMin(minutes);
-      setPomoSecondsLeft(minutes * 60);
-    },
-    [soundEnabled],
-  );
+function emitPomo() {
+  for (const fn of pomoListeners) fn();
+}
 
-  const togglePomoRun = useCallback(() => {
-    playSoftClick(soundEnabled);
-    if (pomoRunning) {
-      setPomoRunning(false);
+function emitPad() {
+  for (const fn of padListeners) fn();
+}
+
+function stopPomoInterval() {
+  if (pomoTimerId !== null && typeof window !== 'undefined') {
+    window.clearInterval(pomoTimerId);
+    pomoTimerId = null;
+  }
+}
+
+function startPomoInterval() {
+  if (pomoTimerId !== null || typeof window === 'undefined') return;
+  pomoTimerId = window.setInterval(() => {
+    if (!pomoSnap.pomoRunning) {
+      stopPomoInterval();
       return;
     }
-    if (pomoSecondsLeft <= 0) {
-      setPomoSecondsLeft(pomoPresetMin * 60);
+    if (pomoSnap.pomoSecondsLeft <= 1) {
+      stopPomoInterval();
+      const finishedPreset = pomoSnap.pomoPresetMin;
+      pomoSnap = {
+        ...pomoSnap,
+        pomoRunning: false,
+        pomoSecondsLeft: 0,
+      };
+      emitPomo();
+      playMilestoneSound(runtimeConfig.soundEnabled);
+      runtimeConfig.onNotify(
+        finishedPreset === 5
+          ? '休息时间结束，继续高效备考'
+          : `已完成 ${finishedPreset} 分钟番茄专注，休息一下吧`,
+      );
+      return;
     }
-    setPomoRunning(true);
-  }, [pomoRunning, pomoSecondsLeft, pomoPresetMin, soundEnabled]);
+    pomoSnap = {
+      ...pomoSnap,
+      pomoSecondsLeft: pomoSnap.pomoSecondsLeft - 1,
+    };
+    emitPomo();
+  }, 1000);
+}
 
-  const resetPomo = useCallback(() => {
-    playSoftClick(soundEnabled);
-    setPomoRunning(false);
-    setPomoSecondsLeft(pomoPresetMin * 60);
-  }, [pomoPresetMin, soundEnabled]);
-
-  const updateScratchpad = useCallback((value: string) => {
-    setScratchpadText(value);
-    saveScratchpad(value);
-  }, []);
-
-  const copyScratchpad = useCallback(async () => {
-    if (!scratchpadText) return;
-    try {
-      await navigator.clipboard.writeText(scratchpadText);
-      setCopiedPad(true);
-      onNotify('速记便签已复制到剪贴板');
-      window.setTimeout(() => setCopiedPad(false), 1800);
-    } catch {
-      onNotify('剪贴板不可用，请手动全选复制');
+function bindStorageSync() {
+  if (storageListenerBound || typeof window === 'undefined') return;
+  storageListenerBound = true;
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key === STORAGE_KEYS.SCRATCHPAD) {
+      const nextText = loadScratchpad();
+      if (nextText !== padSnap.scratchpadText) {
+        padSnap = { ...padSnap, scratchpadText: nextText };
+        emitPad();
+      }
     }
-  }, [scratchpadText, onNotify]);
+  });
+}
 
-  const clearScratchpad = useCallback(() => {
-    playSoftClick(soundEnabled);
-    setScratchpadText('');
-    saveScratchpad('');
-  }, [soundEnabled]);
+export function configureFocusToolsRuntime(options: UseFocusToolsOptions): void {
+  runtimeConfig = options;
+  bindStorageSync();
+}
 
+export function useConfigureFocusTools(options: UseFocusToolsOptions): void {
+  useEffect(() => {
+    configureFocusToolsRuntime(options);
+  }, [options]);
+}
+
+export const selectPomoPreset = (minutes: PomodoroMinutes): void => {
+  playSoftClick(runtimeConfig.soundEnabled);
+  stopPomoInterval();
+  pomoSnap = {
+    pomoPresetMin: minutes,
+    pomoSecondsLeft: minutes * 60,
+    pomoRunning: false,
+  };
+  emitPomo();
+};
+
+export const togglePomoRun = (): void => {
+  playSoftClick(runtimeConfig.soundEnabled);
+  if (pomoSnap.pomoRunning) {
+    stopPomoInterval();
+    pomoSnap = { ...pomoSnap, pomoRunning: false };
+    emitPomo();
+    return;
+  }
+  const nextSec =
+    pomoSnap.pomoSecondsLeft <= 0 ? pomoSnap.pomoPresetMin * 60 : pomoSnap.pomoSecondsLeft;
+  pomoSnap = {
+    ...pomoSnap,
+    pomoSecondsLeft: nextSec,
+    pomoRunning: true,
+  };
+  emitPomo();
+  startPomoInterval();
+};
+
+export const resetPomo = (): void => {
+  playSoftClick(runtimeConfig.soundEnabled);
+  stopPomoInterval();
+  pomoSnap = {
+    ...pomoSnap,
+    pomoRunning: false,
+    pomoSecondsLeft: pomoSnap.pomoPresetMin * 60,
+  };
+  emitPomo();
+};
+
+export const updateScratchpad = (value: string): void => {
+  if (value === padSnap.scratchpadText) return;
+  padSnap = { ...padSnap, scratchpadText: value };
+  saveScratchpad(value);
+  emitPad();
+};
+
+export const copyScratchpad = async (): Promise<void> => {
+  if (!padSnap.scratchpadText) return;
+  try {
+    await navigator.clipboard.writeText(padSnap.scratchpadText);
+    padSnap = { ...padSnap, copiedPad: true };
+    emitPad();
+    runtimeConfig.onNotify('速记便签已复制到剪贴板');
+    if (copiedResetTimerId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(copiedResetTimerId);
+    }
+    if (typeof window !== 'undefined') {
+      copiedResetTimerId = window.setTimeout(() => {
+        copiedResetTimerId = null;
+        if (padSnap.copiedPad) {
+          padSnap = { ...padSnap, copiedPad: false };
+          emitPad();
+        }
+      }, 1800);
+    }
+  } catch {
+    runtimeConfig.onNotify('剪贴板不可用，请手动全选复制');
+  }
+};
+
+export const clearScratchpad = (): void => {
+  playSoftClick(runtimeConfig.soundEnabled);
+  padSnap = { ...padSnap, scratchpadText: '' };
+  saveScratchpad('');
+  emitPad();
+};
+
+const subscribePomo = (listener: () => void) => {
+  pomoListeners.add(listener);
+  return () => {
+    pomoListeners.delete(listener);
+  };
+};
+
+const subscribePad = (listener: () => void) => {
+  bindStorageSync();
+  padListeners.add(listener);
+  return () => {
+    padListeners.delete(listener);
+  };
+};
+
+const getPomoSnapshot = () => pomoSnap;
+const getPomoRunningSnapshot = () => pomoSnap.pomoRunning;
+const getPadSnapshot = () => padSnap;
+const getHasScratchpadSnapshot = () => padSnap.scratchpadText.trim().length > 0;
+
+export function usePomodoroState(): PomodoroSnapshot {
+  return useSyncExternalStore(subscribePomo, getPomoSnapshot, getPomoSnapshot);
+}
+
+export function usePomodoroRunning(): boolean {
+  return useSyncExternalStore(subscribePomo, getPomoRunningSnapshot, getPomoRunningSnapshot);
+}
+
+export function useScratchpadState(): ScratchpadSnapshot {
+  return useSyncExternalStore(subscribePad, getPadSnapshot, getPadSnapshot);
+}
+
+export function useHasScratchpadText(): boolean {
+  return useSyncExternalStore(subscribePad, getHasScratchpadSnapshot, getHasScratchpadSnapshot);
+}
+
+export function useFocusTools(options: UseFocusToolsOptions): FocusToolsController {
+  useConfigureFocusTools(options);
+  const pomo = usePomodoroState();
+  const pad = useScratchpadState();
   return {
-    pomoPresetMin,
-    pomoSecondsLeft,
-    pomoRunning,
+    ...pomo,
+    ...pad,
     selectPomoPreset,
     togglePomoRun,
     resetPomo,
-    scratchpadText,
-    copiedPad,
     updateScratchpad,
     copyScratchpad,
     clearScratchpad,

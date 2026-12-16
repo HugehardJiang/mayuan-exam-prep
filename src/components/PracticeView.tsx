@@ -58,6 +58,37 @@ function getInitialIndex(questions: readonly Question[], initialQuestionId?: str
   return found > 0 ? found : 0;
 }
 
+const PaceTimerPill: React.FC<{
+  activeKey: string | null;
+  isInstant: boolean;
+  elapsedSecRef: React.MutableRefObject<number>;
+}> = React.memo(({ activeKey, isInstant, elapsedSecRef }) => {
+  const elapsedSec = usePaceTimer(activeKey);
+
+  useEffect(() => {
+    elapsedSecRef.current = elapsedSec;
+  }, [elapsedSec, elapsedSecRef]);
+
+  const paceTone = isInstant
+    ? elapsedSec > SINGLE_PACE_LIMIT_SECONDS
+      ? 'danger'
+      : elapsedSec >= 18
+        ? 'warning'
+        : 'neutral'
+    : 'neutral';
+
+  return (
+    <StatusPill
+      tone={paceTone}
+      dot={isInstant && elapsedSec >= 18}
+      pulse={isInstant && elapsedSec > SINGLE_PACE_LIMIT_SECONDS}
+      icon={<Timer aria-hidden="true" className="size-3" />}
+    >
+      <RollingNumber value={elapsedSec} />s{isInstant && `/${SINGLE_PACE_LIMIT_SECONDS}s`}
+    </StatusPill>
+  );
+});
+
 const PracticeSession: React.FC<PracticeViewProps> = ({
   title,
   questions,
@@ -101,7 +132,11 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   );
 
   const activeTimerKey = !currentQuestion || currentGraded || finished ? null : currentQuestion.id;
-  const elapsedSec = usePaceTimer(activeTimerKey);
+  const elapsedSecRef = useRef(0);
+
+  useEffect(() => {
+    elapsedSecRef.current = 0;
+  }, [activeTimerKey]);
 
   useEffect(() => {
     if (currentQuestion && onIndexChange) {
@@ -192,21 +227,22 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   const submitInstant = useCallback(
     (optionKey: string) => {
       if (!currentQuestion || currentQuestion.type === 'multiple' || currentGraded) return;
+      const spentSec = elapsedSecRef.current;
       const correct = isSingleCorrect(optionKey, currentQuestion.answer);
       const nextCombo = correct ? combo + 1 : 0;
-      const outcome = onRecordAnswer(currentQuestion.id, correct, elapsedSec, nextCombo);
+      const outcome = onRecordAnswer(currentQuestion.id, correct, spentSec, nextCombo);
       handleGradeFeedback(correct, outcome.removedFromWrongBook, true);
       setGradedMap((prev) => ({
         ...prev,
         [currentQuestion.id]: {
           selected: [optionKey],
           isCorrect: correct,
-          durationSec: elapsedSec,
+          durationSec: spentSec,
           removedFromWrongBook: outcome.removedFromWrongBook,
         },
       }));
     },
-    [currentQuestion, currentGraded, combo, elapsedSec, onRecordAnswer, handleGradeFeedback],
+    [currentQuestion, currentGraded, combo, onRecordAnswer, handleGradeFeedback],
   );
 
   const toggleMultiOption = useCallback(
@@ -227,28 +263,21 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   const submitMulti = useCallback(() => {
     if (!currentQuestion || currentQuestion.type !== 'multiple' || currentGraded) return;
     if (draftMulti.length === 0) return;
+    const spentSec = elapsedSecRef.current;
     const result = gradeMultipleChoice(draftMulti, currentQuestion.answer);
     const nextCombo = result.isCorrect ? combo + 1 : 0;
-    const outcome = onRecordAnswer(currentQuestion.id, result.isCorrect, elapsedSec, nextCombo);
+    const outcome = onRecordAnswer(currentQuestion.id, result.isCorrect, spentSec, nextCombo);
     handleGradeFeedback(result.isCorrect, outcome.removedFromWrongBook, false);
     setGradedMap((prev) => ({
       ...prev,
       [currentQuestion.id]: {
         selected: [...draftMulti].sort(),
         isCorrect: result.isCorrect,
-        durationSec: elapsedSec,
+        durationSec: spentSec,
         removedFromWrongBook: outcome.removedFromWrongBook,
       },
     }));
-  }, [
-    currentQuestion,
-    currentGraded,
-    draftMulti,
-    combo,
-    elapsedSec,
-    onRecordAnswer,
-    handleGradeFeedback,
-  ]);
+  }, [currentQuestion, currentGraded, draftMulti, combo, onRecordAnswer, handleGradeFeedback]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -368,16 +397,6 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   const isInstant = isSingle || isJudge;
   const sectionNote = notesMap ? notesMap[currentQuestion.sectionId] : undefined;
 
-  const paceTone = currentGraded
-    ? 'neutral'
-    : isInstant
-      ? elapsedSec > SINGLE_PACE_LIMIT_SECONDS
-        ? 'danger'
-        : elapsedSec >= 18
-          ? 'warning'
-          : 'neutral'
-      : 'neutral';
-
   const sourceLabel =
     currentQuestion.mergedBankNames && currentQuestion.mergedBankNames.length > 1
       ? currentQuestion.mergedBankNames.join(' · ')
@@ -450,21 +469,17 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
               </div>
             )}
 
-            <StatusPill
-              tone={paceTone}
-              dot={!currentGraded && isInstant && elapsedSec >= 18}
-              pulse={!currentGraded && isInstant && elapsedSec > SINGLE_PACE_LIMIT_SECONDS}
-              icon={<Timer aria-hidden="true" className="size-3" />}
-            >
-              {currentGraded ? (
-                `${currentGraded.durationSec}s`
-              ) : (
-                <>
-                  <RollingNumber value={elapsedSec} />s
-                  {isInstant && `/${SINGLE_PACE_LIMIT_SECONDS}s`}
-                </>
-              )}
-            </StatusPill>
+            {currentGraded ? (
+              <StatusPill tone="neutral" icon={<Timer aria-hidden="true" className="size-3" />}>
+                {currentGraded.durationSec}s
+              </StatusPill>
+            ) : (
+              <PaceTimerPill
+                activeKey={activeTimerKey}
+                isInstant={isInstant}
+                elapsedSecRef={elapsedSecRef}
+              />
+            )}
 
             <button
               type="button"
@@ -725,7 +740,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   );
 };
 
-export const PracticeView: React.FC<PracticeViewProps> = (props) => {
+export const PracticeView: React.FC<PracticeViewProps> = React.memo((props) => {
   const { questions, exitLabel = '返回', onExit } = props;
   const batchSignature = useMemo(() => questions.map((q) => q.id).join(','), [questions]);
 
@@ -747,4 +762,4 @@ export const PracticeView: React.FC<PracticeViewProps> = (props) => {
   }
 
   return <PracticeSession key={batchSignature} {...props} />;
-};
+});

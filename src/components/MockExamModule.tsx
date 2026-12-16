@@ -39,457 +39,452 @@ interface MockExamModuleProps {
 
 type ExamPhase = 'lobby' | 'running' | 'report';
 
-export const MockExamModule: React.FC<MockExamModuleProps> = ({
-  chapters,
-  questions,
-  examHistory,
-  soundEnabled,
-  onCelebrate,
-  onFinishExam,
-}) => {
-  const [phase, setPhase] = useState<ExamPhase>('lobby');
-  const [examSource, setExamSource] = useState<MockExamSource>('1jikao');
-  const [examQuestions, setExamQuestions] = useState<Question[]>([]);
-  const [answers, setAnswers] = useState<Record<string, string[]>>({});
-  const [flagged, setFlagged] = useState<Record<string, boolean>>({});
-  const [timeSpentMap, setTimeSpentMap] = useState<Record<string, number>>({});
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [remainingSec, setRemainingSec] = useState(MOCK_DURATION_SECONDS);
-  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
-  const closeConfirmSubmit = useCallback(() => setConfirmSubmitOpen(false), []);
-  const [activeReport, setActiveReport] = useState<MockExamRecord | null>(null);
-  const [reportQuestions, setReportQuestions] = useState<Question[]>([]);
+export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
+  ({ chapters, questions, examHistory, soundEnabled, onCelebrate, onFinishExam }) => {
+    const [phase, setPhase] = useState<ExamPhase>('lobby');
+    const [examSource, setExamSource] = useState<MockExamSource>('1jikao');
+    const [examQuestions, setExamQuestions] = useState<Question[]>([]);
+    const [answers, setAnswers] = useState<Record<string, string[]>>({});
+    const [flagged, setFlagged] = useState<Record<string, boolean>>({});
+    const [timeSpentMap, setTimeSpentMap] = useState<Record<string, number>>({});
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const [remainingSec, setRemainingSec] = useState(MOCK_DURATION_SECONDS);
+    const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+    const closeConfirmSubmit = useCallback(() => setConfirmSubmitOpen(false), []);
+    const [activeReport, setActiveReport] = useState<MockExamRecord | null>(null);
+    const [reportQuestions, setReportQuestions] = useState<Question[]>([]);
 
-  const questionMap = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
+    const questionMap = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
 
-  const latestStateRef = useRef({
-    examQuestions,
-    answers,
-    flagged,
-    timeSpentMap,
-    remainingSec,
-    examSource,
-  });
-
-  useEffect(() => {
-    latestStateRef.current = {
+    const latestStateRef = useRef({
       examQuestions,
       answers,
       flagged,
       timeSpentMap,
       remainingSec,
       examSource,
-    };
-  }, [examQuestions, answers, flagged, timeSpentMap, remainingSec, examSource]);
-
-  const finalizeExam = useCallback(() => {
-    const {
-      examQuestions: qs,
-      answers: ansMap,
-      flagged: flagMap,
-      timeSpentMap: spentMap,
-      remainingSec: rem,
-      examSource: src,
-    } = latestStateRef.current;
-
-    if (qs.length === 0) return;
-
-    const usedSec = Math.max(1, MOCK_DURATION_SECONDS - rem);
-    let singleTotal = 0;
-    let singleCorrect = 0;
-    let multipleTotal = 0;
-    let multipleCorrect = 0;
-
-    const items: MockExamItemResult[] = qs.map((q) => {
-      const userAns = [...(ansMap[q.id] ?? [])].sort();
-      let isCorrect: boolean;
-      if (q.type === 'single') {
-        singleTotal += 1;
-        isCorrect = isSingleCorrect(userAns[0], q.answer);
-        if (isCorrect) singleCorrect += 1;
-      } else {
-        multipleTotal += 1;
-        isCorrect = gradeMultipleChoice(userAns, q.answer).isCorrect;
-        if (isCorrect) multipleCorrect += 1;
-      }
-
-      return {
-        questionId: q.id,
-        userAnswer: userAns,
-        correctAnswer: q.answer,
-        isCorrect,
-        flagged: Boolean(flagMap[q.id]),
-        timeSpentSec: spentMap[q.id] ?? 0,
-      };
     });
 
-    const srcMeta = MOCK_SOURCE_OPTIONS.find((s) => s.id === src);
-    const score = calculateExamScore(singleCorrect, multipleCorrect);
-    const record: MockExamRecord = {
-      id: `exam-${Date.now()}`,
-      sourceLabel: srcMeta?.label ?? src,
-      createdAt: Date.now(),
-      durationUsedSec: usedSec,
-      totalLimitSec: MOCK_DURATION_SECONDS,
-      singleTotal,
-      singleCorrect,
-      multipleTotal,
-      multipleCorrect,
-      score,
-      maxScore: 100,
-      avgTimePerQuestionSec: Number((usedSec / qs.length).toFixed(1)),
-      chapterStats: buildChapterBreakdown(qs, items, chapters),
-      items,
+    useEffect(() => {
+      latestStateRef.current = {
+        examQuestions,
+        answers,
+        flagged,
+        timeSpentMap,
+        remainingSec,
+        examSource,
+      };
+    }, [examQuestions, answers, flagged, timeSpentMap, remainingSec, examSource]);
+
+    const finalizeExam = useCallback(() => {
+      const {
+        examQuestions: qs,
+        answers: ansMap,
+        flagged: flagMap,
+        timeSpentMap: spentMap,
+        remainingSec: rem,
+        examSource: src,
+      } = latestStateRef.current;
+
+      if (qs.length === 0) return;
+
+      const usedSec = Math.max(1, MOCK_DURATION_SECONDS - rem);
+      let singleTotal = 0;
+      let singleCorrect = 0;
+      let multipleTotal = 0;
+      let multipleCorrect = 0;
+
+      const items: MockExamItemResult[] = qs.map((q) => {
+        const userAns = [...(ansMap[q.id] ?? [])].sort();
+        let isCorrect: boolean;
+        if (q.type === 'single') {
+          singleTotal += 1;
+          isCorrect = isSingleCorrect(userAns[0], q.answer);
+          if (isCorrect) singleCorrect += 1;
+        } else {
+          multipleTotal += 1;
+          isCorrect = gradeMultipleChoice(userAns, q.answer).isCorrect;
+          if (isCorrect) multipleCorrect += 1;
+        }
+
+        return {
+          questionId: q.id,
+          userAnswer: userAns,
+          correctAnswer: q.answer,
+          isCorrect,
+          flagged: Boolean(flagMap[q.id]),
+          timeSpentSec: spentMap[q.id] ?? 0,
+        };
+      });
+
+      const srcMeta = MOCK_SOURCE_OPTIONS.find((s) => s.id === src);
+      const score = calculateExamScore(singleCorrect, multipleCorrect);
+      const record: MockExamRecord = {
+        id: `exam-${Date.now()}`,
+        sourceLabel: srcMeta?.label ?? src,
+        createdAt: Date.now(),
+        durationUsedSec: usedSec,
+        totalLimitSec: MOCK_DURATION_SECONDS,
+        singleTotal,
+        singleCorrect,
+        multipleTotal,
+        multipleCorrect,
+        score,
+        maxScore: 100,
+        avgTimePerQuestionSec: Number((usedSec / qs.length).toFixed(1)),
+        chapterStats: buildChapterBreakdown(qs, items, chapters),
+        items,
+      };
+
+      setConfirmSubmitOpen(false);
+      setActiveReport(record);
+      setReportQuestions(qs);
+      setPhase('report');
+      onFinishExam(record);
+
+      if (score >= 80) {
+        playMilestoneSound(soundEnabled);
+        onCelebrate();
+      } else {
+        playSoftClick(soundEnabled);
+      }
+    }, [chapters, onFinishExam, soundEnabled, onCelebrate]);
+
+    useEffect(() => {
+      if (phase !== 'running') return;
+      const id = window.setInterval(() => {
+        setRemainingSec((prev) => {
+          if (prev <= 1) {
+            window.clearInterval(id);
+            window.setTimeout(() => finalizeExam(), 0);
+            return 0;
+          }
+          return prev - 1;
+        });
+        const curQ = latestStateRef.current.examQuestions[currentIndex];
+        if (curQ) {
+          setTimeSpentMap((prev) => ({
+            ...prev,
+            [curQ.id]: (prev[curQ.id] ?? 0) + 1,
+          }));
+        }
+      }, 1000);
+      return () => window.clearInterval(id);
+    }, [phase, currentIndex, finalizeExam]);
+
+    const startNewExam = () => {
+      const generated = generateMockExam({ chapters, questions }, examSource);
+      setExamQuestions(generated.questions);
+      setAnswers({});
+      setFlagged({});
+      setTimeSpentMap({});
+      setCurrentIndex(0);
+      setRemainingSec(MOCK_DURATION_SECONDS);
+      setConfirmSubmitOpen(false);
+      setPhase('running');
     };
 
-    setConfirmSubmitOpen(false);
-    setActiveReport(record);
-    setReportQuestions(qs);
-    setPhase('report');
-    onFinishExam(record);
+    const currentQ = examQuestions[currentIndex];
 
-    if (score >= 80) {
-      playMilestoneSound(soundEnabled);
-      onCelebrate();
-    } else {
-      playSoftClick(soundEnabled);
-    }
-  }, [chapters, onFinishExam, soundEnabled, onCelebrate]);
-
-  useEffect(() => {
-    if (phase !== 'running') return;
-    const id = window.setInterval(() => {
-      setRemainingSec((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          window.setTimeout(() => finalizeExam(), 0);
-          return 0;
-        }
-        return prev - 1;
-      });
-      const curQ = latestStateRef.current.examQuestions[currentIndex];
-      if (curQ) {
-        setTimeSpentMap((prev) => ({
-          ...prev,
-          [curQ.id]: (prev[curQ.id] ?? 0) + 1,
-        }));
-      }
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [phase, currentIndex, finalizeExam]);
-
-  const startNewExam = () => {
-    const generated = generateMockExam({ chapters, questions }, examSource);
-    setExamQuestions(generated.questions);
-    setAnswers({});
-    setFlagged({});
-    setTimeSpentMap({});
-    setCurrentIndex(0);
-    setRemainingSec(MOCK_DURATION_SECONDS);
-    setConfirmSubmitOpen(false);
-    setPhase('running');
-  };
-
-  const currentQ = examQuestions[currentIndex];
-
-  const selectOption = useCallback(
-    (key: string) => {
-      if (!currentQ) return;
-      playSoftClick(soundEnabled);
-      setAnswers((prev) => {
-        if (currentQ.type === 'single') {
-          return { ...prev, [currentQ.id]: [key] };
-        }
-        const cur = prev[currentQ.id] ?? [];
-        const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key].sort();
-        return { ...prev, [currentQ.id]: next };
-      });
-    },
-    [currentQ, soundEnabled],
-  );
-
-  useEffect(() => {
-    if (phase !== 'running' || confirmSubmitOpen || !currentQ) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-      if (['1', '2', '3', '4', '5'].includes(e.key)) {
-        const opt = currentQ.options[Number(e.key) - 1];
-        if (opt) {
-          e.preventDefault();
-          selectOption(opt.key);
-        }
-        return;
-      }
-      if (e.key === 'Enter' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        if (currentIndex < examQuestions.length - 1) setCurrentIndex((i) => i + 1);
-        return;
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        if (currentIndex > 0) setCurrentIndex((i) => i - 1);
-        return;
-      }
-      if (e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        setFlagged((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }));
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, confirmSubmitOpen, currentQ, currentIndex, examQuestions.length, selectOption]);
-
-  const openHistoryReport = (rec: MockExamRecord) => {
-    const qs = rec.items
-      .map((it) => questionMap.get(it.questionId))
-      .filter((q): q is Question => Boolean(q));
-    setActiveReport(rec);
-    setReportQuestions(qs);
-    setPhase('report');
-  };
-
-  if (phase === 'lobby') {
-    return (
-      <MockLobby
-        examSource={examSource}
-        examHistory={examHistory}
-        onChangeSource={setExamSource}
-        onStartExam={startNewExam}
-        onOpenHistory={openHistoryReport}
-      />
+    const selectOption = useCallback(
+      (key: string) => {
+        if (!currentQ) return;
+        playSoftClick(soundEnabled);
+        setAnswers((prev) => {
+          if (currentQ.type === 'single') {
+            return { ...prev, [currentQ.id]: [key] };
+          }
+          const cur = prev[currentQ.id] ?? [];
+          const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key].sort();
+          return { ...prev, [currentQ.id]: next };
+        });
+      },
+      [currentQ, soundEnabled],
     );
-  }
 
-  if (phase === 'running' && currentQ) {
-    const answeredCount = examQuestions.filter((q) => (answers[q.id]?.length ?? 0) > 0).length;
-    const unansweredCount = examQuestions.length - answeredCount;
-    const flaggedCount = Object.values(flagged).filter(Boolean).length;
-    const curSelected = answers[currentQ.id] ?? [];
-    const curFlagged = Boolean(flagged[currentQ.id]);
-    const isUrgent = remainingSec <= 120;
-    const isWarn = remainingSec <= 300 && !isUrgent;
-    const timerTone = isUrgent ? 'danger' : isWarn ? 'warning' : 'neutral';
+    useEffect(() => {
+      if (phase !== 'running' || confirmSubmitOpen || !currentQ) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-    return (
-      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
-        {/* Exam Top Status Bar */}
-        <Card
-          radius="2xl"
-          className="bui-enter mb-4 flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
-          style={enterStyle(0)}
-        >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <StatusPill
-              tone={timerTone}
-              dot={isUrgent || isWarn}
-              pulse={isUrgent}
-              icon={<Clock aria-hidden="true" className="size-3.5" />}
-              className="px-3 py-1 text-sm font-semibold"
-            >
-              <RollingNumber value={formatCountdown(remainingSec)} />
-            </StatusPill>
+        if (['1', '2', '3', '4', '5'].includes(e.key)) {
+          const opt = currentQ.options[Number(e.key) - 1];
+          if (opt) {
+            e.preventDefault();
+            selectOption(opt.key);
+          }
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (currentIndex < examQuestions.length - 1) setCurrentIndex((i) => i + 1);
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          if (currentIndex > 0) setCurrentIndex((i) => i - 1);
+          return;
+        }
+        if (e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          setFlagged((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }));
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [phase, confirmSubmitOpen, currentQ, currentIndex, examQuestions.length, selectOption]);
 
-            <span className="text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
-              已答{' '}
-              <strong className="font-semibold text-zinc-950 dark:text-zinc-50">
-                {answeredCount}
-              </strong>{' '}
-              / {examQuestions.length}
-            </span>
+    const openHistoryReport = (rec: MockExamRecord) => {
+      const qs = rec.items
+        .map((it) => questionMap.get(it.questionId))
+        .filter((q): q is Question => Boolean(q));
+      setActiveReport(rec);
+      setReportQuestions(qs);
+      setPhase('report');
+    };
 
-            {flaggedCount > 0 && (
-              <Badge variant="warning" size="sm">
-                疑难 {flaggedCount}
-              </Badge>
-            )}
-          </div>
+    if (phase === 'lobby') {
+      return (
+        <MockLobby
+          examSource={examSource}
+          examHistory={examHistory}
+          onChangeSource={setExamSource}
+          onStartExam={startNewExam}
+          onOpenHistory={openHistoryReport}
+        />
+      );
+    }
 
-          <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
-            <Send aria-hidden="true" className="size-3.5" />
-            <span>交卷</span>
-          </Button>
-        </Card>
+    if (phase === 'running' && currentQ) {
+      const answeredCount = examQuestions.filter((q) => (answers[q.id]?.length ?? 0) > 0).length;
+      const unansweredCount = examQuestions.length - answeredCount;
+      const flaggedCount = Object.values(flagged).filter(Boolean).length;
+      const curSelected = answers[currentQ.id] ?? [];
+      const curFlagged = Boolean(flagged[currentQ.id]);
+      const isUrgent = remainingSec <= 120;
+      const isWarn = remainingSec <= 300 && !isUrgent;
+      const timerTone = isUrgent ? 'danger' : isWarn ? 'warning' : 'neutral';
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_270px]">
-          {/* Active Question Card */}
-          <Card radius="2xl" className="bui-enter p-6 sm:p-8" style={enterStyle(1)}>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Badge variant="subtle" size="md">
-                  {currentQ.type === 'single'
-                    ? '单选题 · 1.5 分'
-                    : `多选题 · ${currentQ.options.length}选 · 2.5 分`}
-                </Badge>
-                <span className="text-xs font-medium text-zinc-500 tabular-nums dark:text-zinc-400">
-                  第 {currentIndex + 1} / {examQuestions.length} 题
-                </span>
-              </div>
-
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() =>
-                  setFlagged((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }))
-                }
-                className={cn(
-                  curFlagged &&
-                    'border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100/80 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/20',
-                )}
+      return (
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+          {/* Exam Top Status Bar */}
+          <Card
+            radius="2xl"
+            className="bui-enter mb-4 flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+            style={enterStyle(0)}
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <StatusPill
+                tone={timerTone}
+                dot={isUrgent || isWarn}
+                pulse={isUrgent}
+                icon={<Clock aria-hidden="true" className="size-3.5" />}
+                className="px-3 py-1 text-sm font-semibold"
               >
-                <Flag aria-hidden="true" className={cn('size-3', curFlagged && 'fill-current')} />
-                <span>{curFlagged ? '已标疑难' : '标疑难'}</span>
-              </Button>
-            </div>
+                <RollingNumber value={formatCountdown(remainingSec)} />
+              </StatusPill>
 
-            <div key={currentQ.id} className="animate-question-in">
-              <h3 className="bui-reading-stem text-[17px] leading-8 font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                <span className="mr-1.5 text-zinc-400 tabular-nums dark:text-zinc-500">
-                  {currentIndex + 1}.
-                </span>
-                {currentQ.stem}
-              </h3>
-
-              <div className="mt-5 space-y-2.5">
-                {currentQ.options.map((opt) => {
-                  const selected = curSelected.includes(opt.key);
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => selectOption(opt.key)}
-                      aria-pressed={selected}
-                      className={cn(
-                        'flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors duration-150 ease-out',
-                        FOCUS_RING,
-                        selected
-                          ? 'border-zinc-900 bg-zinc-900/[0.04] dark:border-zinc-100 dark:bg-zinc-100/[0.08]'
-                          : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/60',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums transition-colors duration-150 ease-out',
-                          selected
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                            : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300',
-                        )}
-                      >
-                        {opt.key}
-                      </span>
-                      <span className="bui-reading-option text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
-                        {opt.text}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentIndex === 0}
-                onClick={() => setCurrentIndex((i) => i - 1)}
-              >
-                <ArrowLeft aria-hidden="true" className="size-3.5" />
-                <span>上一题</span>
-              </Button>
-
-              <span className="hidden text-[11px] text-zinc-400 sm:inline dark:text-zinc-500">
-                1–5 选择 · ←/→ 切题 · F 标疑难
+              <span className="text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
+                已答{' '}
+                <strong className="font-semibold text-zinc-950 dark:text-zinc-50">
+                  {answeredCount}
+                </strong>{' '}
+                / {examQuestions.length}
               </span>
 
-              {currentIndex < examQuestions.length - 1 ? (
-                <Button size="sm" onClick={() => setCurrentIndex((i) => i + 1)}>
-                  <span>下一题</span>
-                  <ArrowRight aria-hidden="true" className="size-3.5" />
-                </Button>
-              ) : (
-                <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
-                  <span>交卷</span>
-                  <Send aria-hidden="true" className="size-3.5" />
-                </Button>
+              {flaggedCount > 0 && (
+                <Badge variant="warning" size="sm">
+                  疑难 {flaggedCount}
+                </Badge>
               )}
             </div>
+
+            <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
+              <Send aria-hidden="true" className="size-3.5" />
+              <span>交卷</span>
+            </Button>
           </Card>
 
-          <MockAnswerSheet
-            examQuestions={examQuestions}
-            answers={answers}
-            flagged={flagged}
-            currentIndex={currentIndex}
-            onJump={setCurrentIndex}
-          />
-        </div>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_270px]">
+            {/* Active Question Card */}
+            <Card radius="2xl" className="bui-enter p-6 sm:p-8" style={enterStyle(1)}>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Badge variant="subtle" size="md">
+                    {currentQ.type === 'single'
+                      ? '单选题 · 1.5 分'
+                      : `多选题 · ${currentQ.options.length}选 · 2.5 分`}
+                  </Badge>
+                  <span className="text-xs font-medium text-zinc-500 tabular-nums dark:text-zinc-400">
+                    第 {currentIndex + 1} / {examQuestions.length} 题
+                  </span>
+                </div>
 
-        {/* Confirm Submit Dialog with HoldButton for early submission */}
-        <Dialog
-          open={confirmSubmitOpen}
-          onClose={closeConfirmSubmit}
-          size="sm"
-          title="确认交卷"
-          description="交卷后将立即结算得分，并自动将错题同步写入错题本。"
-          footer={
-            <div className="flex items-center justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={closeConfirmSubmit}>
-                继续答题
-              </Button>
-              {unansweredCount > 0 ? (
-                <HoldButton
-                  variant="warning"
-                  holdDuration={900}
-                  holdingLabel="继续按住交卷…"
-                  completeLabel="正在交卷"
-                  resetAfter={0}
-                  onHoldComplete={finalizeExam}
-                  className="h-8 min-w-[144px] px-3 text-xs"
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    setFlagged((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }))
+                  }
+                  className={cn(
+                    curFlagged &&
+                      'border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100/80 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/20',
+                  )}
                 >
-                  长按提前交卷
-                </HoldButton>
-              ) : (
-                <Button size="sm" onClick={finalizeExam}>
-                  <Send aria-hidden="true" className="size-3.5" />
-                  <span>确认交卷</span>
+                  <Flag aria-hidden="true" className={cn('size-3', curFlagged && 'fill-current')} />
+                  <span>{curFlagged ? '已标疑难' : '标疑难'}</span>
                 </Button>
-              )}
-            </div>
-          }
-        >
-          <div className="space-y-3 p-5">
-            <InlineAlert
-              tone={unansweredCount > 0 ? 'warning' : 'success'}
-              title={
-                unansweredCount > 0
-                  ? `尚有 ${unansweredCount} 题未作答`
-                  : `已完成全部 ${examQuestions.length} 题`
-              }
-              description={
-                unansweredCount > 0
-                  ? `当前已答 ${answeredCount}/${examQuestions.length} 题。未答题目将按 0 分计入错题，请长按确认按钮提前交卷。`
-                  : `剩余时间 ${formatCountdown(remainingSec)}，确认后即可生成本次模考诊断报告。`
-              }
+              </div>
+
+              <div key={currentQ.id} className="animate-question-in">
+                <h3 className="bui-reading-stem text-[17px] leading-8 font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                  <span className="mr-1.5 text-zinc-400 tabular-nums dark:text-zinc-500">
+                    {currentIndex + 1}.
+                  </span>
+                  {currentQ.stem}
+                </h3>
+
+                <div className="mt-5 space-y-2.5">
+                  {currentQ.options.map((opt) => {
+                    const selected = curSelected.includes(opt.key);
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => selectOption(opt.key)}
+                        aria-pressed={selected}
+                        className={cn(
+                          'flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors duration-150 ease-out',
+                          FOCUS_RING,
+                          selected
+                            ? 'border-zinc-900 bg-zinc-900/[0.04] dark:border-zinc-100 dark:bg-zinc-100/[0.08]'
+                            : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/60',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums transition-colors duration-150 ease-out',
+                            selected
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                              : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300',
+                          )}
+                        >
+                          {opt.key}
+                        </span>
+                        <span className="bui-reading-option text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
+                          {opt.text}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={currentIndex === 0}
+                  onClick={() => setCurrentIndex((i) => i - 1)}
+                >
+                  <ArrowLeft aria-hidden="true" className="size-3.5" />
+                  <span>上一题</span>
+                </Button>
+
+                <span className="hidden text-[11px] text-zinc-400 sm:inline dark:text-zinc-500">
+                  1–5 选择 · ←/→ 切题 · F 标疑难
+                </span>
+
+                {currentIndex < examQuestions.length - 1 ? (
+                  <Button size="sm" onClick={() => setCurrentIndex((i) => i + 1)}>
+                    <span>下一题</span>
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
+                    <span>交卷</span>
+                    <Send aria-hidden="true" className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            </Card>
+
+            <MockAnswerSheet
+              examQuestions={examQuestions}
+              answers={answers}
+              flagged={flagged}
+              currentIndex={currentIndex}
+              onJump={setCurrentIndex}
             />
           </div>
-        </Dialog>
-      </div>
-    );
-  }
 
-  if (phase === 'report' && activeReport) {
-    return (
-      <MockReportView
-        key={activeReport.id}
-        report={activeReport}
-        reportQuestions={reportQuestions}
-        onBackToLobby={() => setPhase('lobby')}
-        onRestartExam={startNewExam}
-      />
-    );
-  }
+          {/* Confirm Submit Dialog with HoldButton for early submission */}
+          <Dialog
+            open={confirmSubmitOpen}
+            onClose={closeConfirmSubmit}
+            size="sm"
+            title="确认交卷"
+            description="交卷后将立即结算得分，并自动将错题同步写入错题本。"
+            footer={
+              <div className="flex items-center justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={closeConfirmSubmit}>
+                  继续答题
+                </Button>
+                {unansweredCount > 0 ? (
+                  <HoldButton
+                    variant="warning"
+                    holdDuration={900}
+                    holdingLabel="继续按住交卷…"
+                    completeLabel="正在交卷"
+                    resetAfter={0}
+                    onHoldComplete={finalizeExam}
+                    className="h-8 min-w-[144px] px-3 text-xs"
+                  >
+                    长按提前交卷
+                  </HoldButton>
+                ) : (
+                  <Button size="sm" onClick={finalizeExam}>
+                    <Send aria-hidden="true" className="size-3.5" />
+                    <span>确认交卷</span>
+                  </Button>
+                )}
+              </div>
+            }
+          >
+            <div className="space-y-3 p-5">
+              <InlineAlert
+                tone={unansweredCount > 0 ? 'warning' : 'success'}
+                title={
+                  unansweredCount > 0
+                    ? `尚有 ${unansweredCount} 题未作答`
+                    : `已完成全部 ${examQuestions.length} 题`
+                }
+                description={
+                  unansweredCount > 0
+                    ? `当前已答 ${answeredCount}/${examQuestions.length} 题。未答题目将按 0 分计入错题，请长按确认按钮提前交卷。`
+                    : `剩余时间 ${formatCountdown(remainingSec)}，确认后即可生成本次模考诊断报告。`
+                }
+              />
+            </div>
+          </Dialog>
+        </div>
+      );
+    }
 
-  return null;
-};
+    if (phase === 'report' && activeReport) {
+      return (
+        <MockReportView
+          key={activeReport.id}
+          report={activeReport}
+          reportQuestions={reportQuestions}
+          onBackToLobby={() => setPhase('lobby')}
+          onRestartExam={startNewExam}
+        />
+      );
+    }
+
+    return null;
+  },
+);

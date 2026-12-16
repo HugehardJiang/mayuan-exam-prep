@@ -51,6 +51,21 @@ export function dedupeStudyQuestions(questions: readonly Question[]): Question[]
   return result;
 }
 
+const searchHaystackCache = new WeakMap<readonly Question[], string[]>();
+
+function getSearchHaystacks(questions: readonly Question[]): string[] {
+  let haystacks = searchHaystackCache.get(questions);
+  if (!haystacks) {
+    haystacks = questions.map((q) =>
+      [q.stem, q.chapterTitle, q.sectionTitle, q.subTopic ?? '', ...q.options.map((o) => o.text)]
+        .join('\n')
+        .toLowerCase(),
+    );
+    searchHaystackCache.set(questions, haystacks);
+  }
+  return haystacks;
+}
+
 /**
  * Multi-term case-insensitive search across stem, options, chapter, section, subTopic.
  */
@@ -62,20 +77,12 @@ export function searchQuestions(
   const terms = keyword.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [];
 
+  const haystacks = getSearchHaystacks(questions);
   const matches: Question[] = [];
-  for (const q of questions) {
-    const haystack = [
-      q.stem,
-      q.chapterTitle,
-      q.sectionTitle,
-      q.subTopic ?? '',
-      ...q.options.map((o) => o.text),
-    ]
-      .join('\n')
-      .toLowerCase();
-
+  for (let i = 0; i < questions.length; i++) {
+    const haystack = haystacks[i];
     if (terms.every((t) => haystack.includes(t))) {
-      matches.push(q);
+      matches.push(questions[i]);
       if (matches.length >= limit) break;
     }
   }

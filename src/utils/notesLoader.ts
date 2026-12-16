@@ -6,19 +6,32 @@ export function getBundledNotes(): Record<string, SectionNote> {
   return data?.sections ?? {};
 }
 
+let bundledNotesDigest: string | null = null;
+
+function getBundledNotesDigest(): string {
+  if (bundledNotesDigest === null) {
+    bundledNotesDigest = JSON.stringify(getBundledNotes());
+  }
+  return bundledNotesDigest;
+}
+
 /**
  * When served over http(s), also try loading ./data/knowledge_notes.json so
  * users who edit public/data/knowledge_notes.json externally get live updates.
+ * Uses `no-cache` (ETag/304) and skips redundant state updates when identical to bundled notes.
  */
 export async function fetchExternalNotes(): Promise<Record<string, SectionNote> | null> {
   if (typeof window === 'undefined') return null;
   if (!window.location.protocol.startsWith('http')) return null;
 
   try {
-    const res = await fetch('./data/knowledge_notes.json', { cache: 'no-store' });
+    const res = await fetch('./data/knowledge_notes.json', { cache: 'no-cache' });
     if (!res.ok) return null;
     const json = (await res.json()) as KnowledgeNotesFile;
     if (json && json.sections && typeof json.sections === 'object') {
+      if (JSON.stringify(json.sections) === getBundledNotesDigest()) {
+        return null;
+      }
       return json.sections;
     }
   } catch {

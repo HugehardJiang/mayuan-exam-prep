@@ -74,7 +74,7 @@ import { ReviewModule } from './components/ReviewModule';
 import { SearchModal } from './components/SearchModal';
 import { SplashScreen } from './components/SplashScreen';
 import { StudyModule } from './components/StudyModule';
-import { useFocusTools } from './hooks/useFocusTools';
+import { useConfigureFocusTools } from './hooks/useFocusTools';
 import { prefersReducedMotion } from './lib/motion';
 
 const questionBank = bundledQuestionsRaw as QuestionBank;
@@ -208,9 +208,26 @@ export default function App() {
   }, [fontScale]);
 
   useEffect(() => {
-    fetchExternalNotes().then((ext) => {
-      if (ext) setBaseNotes(ext);
-    });
+    let cancelled = false;
+    const run = () => {
+      fetchExternalNotes().then((ext) => {
+        if (!cancelled && ext) setBaseNotes(ext);
+      });
+    };
+
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(run, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+
+    const timerId = globalThis.setTimeout(run, 1500);
+    return () => {
+      cancelled = true;
+      globalThis.clearTimeout(timerId);
+    };
   }, []);
 
   // Global Cmd+K / Ctrl+K shortcut for search modal
@@ -673,7 +690,11 @@ export default function App() {
   }, [dedupedAllQuestions, records]);
 
   const studySubMode: StudySubMode = studySprintActive ? 'sprint' : studyViewMode;
-  const focusTools = useFocusTools({ soundEnabled, onNotify: notify });
+  const focusToolsRuntime = useMemo(
+    () => ({ soundEnabled, onNotify: notify }),
+    [soundEnabled, notify],
+  );
+  useConfigureFocusTools(focusToolsRuntime);
 
   const supportsInlineRadar =
     !searchDrill &&
@@ -705,25 +726,106 @@ export default function App() {
     saveSideIslandOpen(false);
   }, []);
 
-  const radarSharedProps = {
-    activeTab,
-    isSearchDrill: Boolean(searchDrill),
-    studySubMode,
-    sessionStats,
-    chapters: questionBank.chapters,
-    questions: dedupedAllQuestions,
-    records,
-    masteredQuestionsCount,
-    totalQuestionsCount: dedupedAllQuestions.length,
-    wrongBookCount,
-    dueReviewCount,
-    redListCount,
-    bookmarkCount,
-    currentNote: mergedNotes[selectedSectionId],
-    masteredPoints,
-    onJumpToWeakSection: handleJumpToWeakSection,
-    onSelectNotePoint: handleSelectNotePoint,
-  };
+  const handleCloseRadarDrawer = useCallback(() => setRadarDrawerOpen(false), []);
+  const handleFinishSplash = useCallback(() => setShowSplash(false), []);
+  const handleToggleTheme = useCallback(
+    () => setTheme((t) => (t === 'light' ? 'dark' : 'light')),
+    [],
+  );
+  const handleTabChange = useCallback((tab: ActiveTab) => {
+    setSearchDrill(null);
+    setStudySprintActive(false);
+    setReviewDrillActive(false);
+    setActiveTab(tab);
+  }, []);
+  const handleChangeExamDate = useCallback((d: string) => {
+    setExamDate(d);
+    saveExamDate(d);
+  }, []);
+  const handleOpenSearchModal = useCallback(() => setSearchModalOpen(true), []);
+  const handleCloseSearchModal = useCallback(() => setSearchModalOpen(false), []);
+  const handleOpenBackupModal = useCallback(() => setBackupModalOpen(true), []);
+  const handleCloseBackupModal = useCallback(() => setBackupModalOpen(false), []);
+  const handleExitSearchDrill = useCallback(() => setSearchDrill(null), []);
+  const handleStartSearchDrill = useCallback(
+    (title: string, qs: Question[]) => setSearchDrill({ title, questions: qs }),
+    [],
+  );
+
+  const currentSectionNote = mergedNotes[selectedSectionId];
+
+  const radarSharedProps = useMemo(
+    () => ({
+      activeTab,
+      isSearchDrill: Boolean(searchDrill),
+      studySubMode,
+      sessionStats,
+      chapters: questionBank.chapters,
+      questions: dedupedAllQuestions,
+      records,
+      masteredQuestionsCount,
+      totalQuestionsCount: dedupedAllQuestions.length,
+      wrongBookCount,
+      dueReviewCount,
+      redListCount,
+      bookmarkCount,
+      currentNote: currentSectionNote,
+      masteredPoints,
+      onJumpToWeakSection: handleJumpToWeakSection,
+      onSelectNotePoint: handleSelectNotePoint,
+    }),
+    [
+      activeTab,
+      searchDrill,
+      studySubMode,
+      sessionStats,
+      dedupedAllQuestions,
+      records,
+      masteredQuestionsCount,
+      wrongBookCount,
+      dueReviewCount,
+      redListCount,
+      bookmarkCount,
+      currentSectionNote,
+      masteredPoints,
+      handleJumpToWeakSection,
+      handleSelectNotePoint,
+    ],
+  );
+
+  const toolsSlot = useMemo(
+    () => (
+      <HeaderToolsPopover
+        zenMode={zenMode}
+        fontScale={fontScale}
+        isSprintActive={Boolean(searchDrill) || studySubMode === 'sprint'}
+        onToggleZenMode={handleToggleZenMode}
+        onSelectFontScale={handleSelectFontScale}
+        onQuickSprint={handleGlobalQuickSprint}
+      />
+    ),
+    [
+      zenMode,
+      fontScale,
+      searchDrill,
+      studySubMode,
+      handleToggleZenMode,
+      handleSelectFontScale,
+      handleGlobalQuickSprint,
+    ],
+  );
+
+  const sidebarRadarNode = useMemo(
+    () =>
+      showInlineRadar ? (
+        <LearningRadarPanel
+          variant="sidebar"
+          onCollapse={handleCollapseRadar}
+          {...radarSharedProps}
+        />
+      ) : undefined,
+    [showInlineRadar, handleCollapseRadar, radarSharedProps],
+  );
 
   return (
     <MotionConfig reducedMotion="user">
@@ -732,7 +834,7 @@ export default function App() {
           <SplashScreen
             daysLeft={daysLeft}
             streakDays={dailyStats.streakDays}
-            onFinish={() => setShowSplash(false)}
+            onFinish={handleFinishSplash}
           />
         )}
 
@@ -741,36 +843,18 @@ export default function App() {
         >
           <Header
             activeTab={activeTab}
-            onTabChange={(tab) => {
-              setSearchDrill(null);
-              setStudySprintActive(false);
-              setReviewDrillActive(false);
-              setActiveTab(tab);
-            }}
+            onTabChange={handleTabChange}
             theme={theme}
-            onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            onToggleTheme={handleToggleTheme}
             soundEnabled={soundEnabled}
             onToggleSound={handleToggleSound}
             examDate={examDate}
-            onChangeExamDate={(d) => {
-              setExamDate(d);
-              saveExamDate(d);
-            }}
+            onChangeExamDate={handleChangeExamDate}
             wrongBookCount={wrongBookCount}
             dueReviewCount={dueReviewCount}
-            onOpenSearchModal={() => setSearchModalOpen(true)}
-            onOpenBackupModal={() => setBackupModalOpen(true)}
-            toolsSlot={
-              <HeaderToolsPopover
-                focusTools={focusTools}
-                zenMode={zenMode}
-                fontScale={fontScale}
-                isSprintActive={Boolean(searchDrill) || studySubMode === 'sprint'}
-                onToggleZenMode={handleToggleZenMode}
-                onSelectFontScale={handleSelectFontScale}
-                onQuickSprint={handleGlobalQuickSprint}
-              />
-            }
+            onOpenSearchModal={handleOpenSearchModal}
+            onOpenBackupModal={handleOpenBackupModal}
+            toolsSlot={toolsSlot}
             radarTriggerVisibility={radarTriggerVisibility}
             radarSessionAccuracy={radarSessionAccuracy}
             onOpenRadar={handleOpenRadar}
@@ -793,7 +877,7 @@ export default function App() {
                   onToggleBookmark={handleToggleBookmark}
                   onJumpToNote={handleJumpToNoteFromDrill}
                   exitLabel={searchDrill.exitLabel ?? '结束搜题专练'}
-                  onExit={() => setSearchDrill(null)}
+                  onExit={handleExitSearchDrill}
                 />
               </div>
             ) : (
@@ -831,15 +915,7 @@ export default function App() {
                     onSprintActiveChange={setStudySprintActive}
                     zenMode={zenMode}
                     onExitZenMode={handleToggleZenMode}
-                    rightRail={
-                      showInlineRadar ? (
-                        <LearningRadarPanel
-                          variant="sidebar"
-                          onCollapse={handleCollapseRadar}
-                          {...radarSharedProps}
-                        />
-                      ) : undefined
-                    }
+                    rightRail={sidebarRadarNode}
                     onRecordAnswer={handleRecordAnswer}
                     onToggleBookmark={handleToggleBookmark}
                   />
@@ -871,15 +947,7 @@ export default function App() {
                     onToggleBookmark={handleToggleBookmark}
                     onRemoveFromWrongBook={handleRemoveFromWrongBook}
                     onDrillActiveChange={setReviewDrillActive}
-                    rightRail={
-                      showInlineRadar ? (
-                        <LearningRadarPanel
-                          variant="sidebar"
-                          onCollapse={handleCollapseRadar}
-                          {...radarSharedProps}
-                        />
-                      ) : undefined
-                    }
+                    rightRail={sidebarRadarNode}
                   />
                 )}
               </div>
@@ -892,7 +960,6 @@ export default function App() {
           </main>
 
           <LeftFocusDock
-            focusTools={focusTools}
             zenMode={zenMode}
             fontScale={fontScale}
             isSprintActive={Boolean(searchDrill) || studySubMode === 'sprint'}
@@ -903,15 +970,15 @@ export default function App() {
 
           <Drawer
             open={radarDrawerOpen}
-            onClose={() => setRadarDrawerOpen(false)}
+            onClose={handleCloseRadarDrawer}
             side="right"
-            title="布谷学习雷达"
+            title="学习雷达"
             description="实时刷题状态与当前上下文助手"
           >
             <div className="p-4">
               <LearningRadarPanel
                 variant="drawer"
-                onAfterNavigate={() => setRadarDrawerOpen(false)}
+                onAfterNavigate={handleCloseRadarDrawer}
                 {...radarSharedProps}
               />
             </div>
@@ -921,8 +988,8 @@ export default function App() {
         <SearchModal
           open={searchModalOpen}
           questions={dedupedAllQuestions}
-          onClose={() => setSearchModalOpen(false)}
-          onStartDrill={(title, qs) => setSearchDrill({ title, questions: qs })}
+          onClose={handleCloseSearchModal}
+          onStartDrill={handleStartSearchDrill}
         />
 
         <BackupModal
@@ -934,7 +1001,7 @@ export default function App() {
           records={records}
           examHistory={examHistory}
           examDate={examDate}
-          onClose={() => setBackupModalOpen(false)}
+          onClose={handleCloseBackupModal}
           onRestoreBackup={handleRestoreBackup}
           onSaveCustomSectionNote={handleSaveCustomSectionNote}
           onImportNotesJson={handleImportNotesJson}
