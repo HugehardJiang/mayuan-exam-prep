@@ -70,7 +70,7 @@ export function Dialog({
             aria-describedby={description ? descId : undefined}
             tabIndex={-1}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.985 }}
+            exit={{ opacity: 0, y: 8, scale: 0.985 }}
             initial={{ opacity: 0, y: 8, scale: 0.985 }}
             transition={{ duration: 0.22, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}

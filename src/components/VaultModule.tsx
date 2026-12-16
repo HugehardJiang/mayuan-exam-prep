@@ -14,8 +14,9 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import React, { useMemo, useState } from 'react';
-import { FOCUS_RING } from '../lib/motion';
+import { EASE_OUT, FOCUS_RING } from '../lib/motion';
 import { cn } from '../lib/utils';
 import type {
   Question,
@@ -394,9 +395,9 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
     const activeQuizBankLabel = mode === 'predicted' ? '押题版' : '速成版';
 
     return (
-      <div className="mx-auto max-w-[1380px] px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-[1380px] space-y-4 px-4 py-5 sm:px-6">
         {/* Top Control Bar */}
-        <Card radius="2xl" surface="default" className="mb-5">
+        <Card radius="2xl" surface="default">
           <CardHeader className="gap-4 pb-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -447,39 +448,49 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
             </div>
 
             {/* Collapsible Usage Guide */}
-            {guideOpen && (
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                      {data.guide.title}
-                    </h3>
-                    {data.guide.subtitle && (
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {data.guide.subtitle}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {data.guide.blocks.map((block) => (
-                    <div
-                      key={block.heading}
-                      className="rounded-lg border border-zinc-200/80 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950"
-                    >
-                      <div className="mb-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                        {block.heading}
+            <AnimatePresence initial={false}>
+              {guideOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.22, ease: EASE_OUT }}
+                  className="overflow-hidden"
+                >
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                          {data.guide.title}
+                        </h3>
+                        {data.guide.subtitle && (
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                            {data.guide.subtitle}
+                          </p>
+                        )}
                       </div>
-                      <ul className="space-y-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                        {block.lines.map((line, idx) => (
-                          <li key={idx}>{line}</li>
-                        ))}
-                      </ul>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {data.guide.blocks.map((block) => (
+                        <div
+                          key={block.heading}
+                          className="rounded-lg border border-zinc-200/80 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950"
+                        >
+                          <div className="mb-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                            {block.heading}
+                          </div>
+                          <ul className="space-y-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                            {block.lines.map((line, idx) => (
+                              <li key={idx}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Search + Mode Toggles / Self-Test Launchers */}
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -628,32 +639,37 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
         </Card>
 
         {/* Main Two-Column Layout */}
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-          {/* Mobile Chapter Selector Strip */}
-          {!isSearching && (
-            <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
-              {chapterNav.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.onSelect}
-                  className={cn(
-                    'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-                    item.active
-                      ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
-                      : 'border-zinc-200 bg-white text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400',
-                    FOCUS_RING,
-                  )}
-                >
-                  {item.title}
-                </button>
-              ))}
-            </div>
-          )}
+        {!isSearching && (
+          <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+            {chapterNav.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onSelect}
+                className={cn(
+                  'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                  item.active
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'border-zinc-200 bg-white text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400',
+                  FOCUS_RING,
+                )}
+              >
+                {item.title}
+              </button>
+            ))}
+          </div>
+        )}
 
+        <div
+          className={
+            isSearching
+              ? 'space-y-4'
+              : 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)] min-[1380px]:grid-cols-[272px_minmax(0,1fr)]'
+          }
+        >
           {/* Desktop Chapter Sidebar */}
           {!isSearching && (
-            <aside className="sticky top-20 hidden w-64 shrink-0 lg:block">
+            <aside className="hidden lg:sticky lg:top-20 lg:block">
               <Card radius="2xl" surface="default">
                 <CardHeader className="pb-3">
                   <div className="text-xs font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
@@ -694,7 +710,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
           )}
 
           {/* Reader Canvas */}
-          <div className="min-w-0 flex-1 space-y-4">
+          <div className="min-w-0 space-y-4">
             {/* Cloze Quick Controls for Comprehensive Mode */}
             {mode === 'comprehensive' && clozeMode && visibleClozeKeys.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-900/60">

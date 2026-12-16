@@ -25,6 +25,10 @@
     --buugoo-sage: #7fa36b;
   }
 
+  html {
+    scrollbar-gutter: stable;
+  }
+
   html,
   body {
     background-color: var(--bg-canvas) !important;

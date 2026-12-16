@@ -29,7 +29,7 @@ interface HeaderProps {
   onOpenSearchModal: () => void;
   onOpenBackupModal: () => void;
   toolsSlot?: React.ReactNode;
-  radarTriggerVisibility: 'always' | 'below-xl';
+  radarOpen?: boolean;
   radarSessionAccuracy?: number | null;
   onOpenRadar: () => void;
   vaultUnlocked?: boolean;
@@ -51,7 +51,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
     onOpenSearchModal,
     onOpenBackupModal,
     toolsSlot,
-    radarTriggerVisibility,
+    radarOpen = false,
     radarSessionAccuracy,
     onOpenRadar,
     vaultUnlocked = false,
@@ -116,9 +116,9 @@ export const Header: React.FC<HeaderProps> = React.memo(
 
     return (
       <header className="sticky top-0 z-30 border-b border-black/[0.13] bg-white/85 backdrop-blur-md dark:border-white/[0.14] dark:bg-zinc-950/85">
-        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-2 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-2 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center">
           {/* Left: Logo + App Title + Exam Countdown Pill */}
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 lg:justify-self-start">
             <div className="flex min-w-0 items-center gap-2">
               <span onClick={handleLogoTap} className="inline-flex shrink-0 select-none">
                 <BuugooLogo size={24} />
@@ -159,7 +159,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
           </div>
 
           {/* Center (Desktop): BUI SmoothTabs Primary Navigation */}
-          <nav aria-label="主导航" className="hidden md:flex">
+          <nav aria-label="主导航" className="hidden md:flex lg:justify-self-center">
             <SmoothTabs
               items={navItems}
               value={activeTab}
@@ -169,7 +169,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
           </nav>
 
           {/* Right: ⌘K Search + Narrow Tools + Radar + Backup + Sound + ThemeSwitch */}
-          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 lg:justify-self-end">
             <button
               type="button"
               onClick={onOpenSearchModal}
@@ -192,18 +192,19 @@ export const Header: React.FC<HeaderProps> = React.memo(
             <button
               type="button"
               onClick={onOpenRadar}
+              aria-expanded={radarOpen}
               aria-label="打开学习雷达"
               title="学习雷达"
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-zinc-600 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
-                radarTriggerVisibility === 'below-xl' && 'xl:hidden',
+                'inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
+                radarOpen
+                  ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50'
+                  : 'text-zinc-600 dark:text-zinc-400',
                 FOCUS_RING,
               )}
             >
               <PanelRightOpen aria-hidden="true" className="size-4" />
-              {radarTriggerVisibility === 'always' && (
-                <span className="hidden xl:inline">学习雷达</span>
-              )}
+              <span className="hidden xl:inline">学习雷达</span>
               {radarSessionAccuracy !== null && radarSessionAccuracy !== undefined && (
                 <span className="hidden rounded-full bg-zinc-100 px-1.5 py-0.2 text-[10px] font-semibold text-[#5b7a4a] tabular-nums sm:inline dark:bg-zinc-900 dark:text-[#7fa36b]">
                   {radarSessionAccuracy}%

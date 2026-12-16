@@ -46,7 +46,6 @@ import {
   loadMasteredPoints,
   loadRecords,
   loadSectionCursors,
-  loadSideIslandOpen,
   loadSoundEnabled,
   loadTheme,
   loadVaultKey,
@@ -65,7 +64,6 @@ import {
   saveMasteredPoints,
   saveRecords,
   saveSectionCursors,
-  saveSideIslandOpen,
   saveSoundEnabled,
   saveTheme,
   saveVaultKey,
@@ -191,8 +189,6 @@ export default function App() {
   } | null>(null);
   const [studyViewMode, setStudyViewMode] = useState<'notes' | 'practice'>('notes');
   const [studySprintActive, setStudySprintActive] = useState(false);
-  const [reviewDrillActive, setReviewDrillActive] = useState(false);
-  const [islandOpen, setIslandOpen] = useState<boolean>(() => loadSideIslandOpen());
   const [radarDrawerOpen, setRadarDrawerOpen] = useState(false);
   const [zenMode, setZenMode] = useState<boolean>(() => loadZenMode());
   const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
@@ -393,9 +389,6 @@ export default function App() {
           break;
         case STORAGE_KEYS.FONT_SCALE:
           setFontScale(loadFontScale());
-          break;
-        case STORAGE_KEYS.SIDE_ISLAND:
-          setIslandOpen(loadSideIslandOpen());
           break;
       }
     };
@@ -795,34 +788,13 @@ export default function App() {
   );
   useConfigureFocusTools(focusToolsRuntime);
 
-  const supportsInlineRadar =
-    !searchDrill &&
-    ((activeTab === 'study' && !zenMode && !studySprintActive) ||
-      (activeTab === 'review' && !reviewDrillActive));
-  const showInlineRadar = supportsInlineRadar && islandOpen;
-  const radarTriggerVisibility = showInlineRadar ? 'below-xl' : 'always';
   const radarSessionAccuracy =
     sessionStats.answered > 0
       ? Math.round((sessionStats.correct / sessionStats.answered) * 100)
       : null;
 
   const handleOpenRadar = useCallback(() => {
-    if (
-      supportsInlineRadar &&
-      !islandOpen &&
-      typeof window !== 'undefined' &&
-      window.innerWidth >= 1280
-    ) {
-      setIslandOpen(true);
-      saveSideIslandOpen(true);
-      return;
-    }
-    setRadarDrawerOpen(true);
-  }, [supportsInlineRadar, islandOpen]);
-
-  const handleCollapseRadar = useCallback(() => {
-    setIslandOpen(false);
-    saveSideIslandOpen(false);
+    setRadarDrawerOpen((v) => !v);
   }, []);
 
   const handleCloseRadarDrawer = useCallback(() => setRadarDrawerOpen(false), []);
@@ -834,8 +806,10 @@ export default function App() {
   const handleTabChange = useCallback((tab: ActiveTab) => {
     setSearchDrill(null);
     setStudySprintActive(false);
-    setReviewDrillActive(false);
     setActiveTab(tab);
+    if (typeof window !== 'undefined' && window.scrollY > 0) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   }, []);
   const handleChangeExamDate = useCallback((d: string) => {
     setExamDate(d);
@@ -944,18 +918,6 @@ export default function App() {
     ],
   );
 
-  const sidebarRadarNode = useMemo(
-    () =>
-      showInlineRadar ? (
-        <LearningRadarPanel
-          variant="sidebar"
-          onCollapse={handleCollapseRadar}
-          {...radarSharedProps}
-        />
-      ) : undefined,
-    [showInlineRadar, handleCollapseRadar, radarSharedProps],
-  );
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen bg-white text-zinc-950 transition-colors duration-150 dark:bg-zinc-950 dark:text-zinc-50">
@@ -984,7 +946,7 @@ export default function App() {
             onOpenSearchModal={handleOpenSearchModal}
             onOpenBackupModal={handleOpenBackupModal}
             toolsSlot={toolsSlot}
-            radarTriggerVisibility={radarTriggerVisibility}
+            radarOpen={radarDrawerOpen}
             radarSessionAccuracy={radarSessionAccuracy}
             onOpenRadar={handleOpenRadar}
             vaultUnlocked={Boolean(vaultData)}
@@ -1049,7 +1011,6 @@ export default function App() {
                     onSprintActiveChange={setStudySprintActive}
                     zenMode={zenMode}
                     onExitZenMode={handleToggleZenMode}
-                    rightRail={sidebarRadarNode}
                     onRecordAnswer={handleRecordAnswer}
                     onTelemetryAnswer={handleTelemetryAnswer}
                     onToggleBookmark={handleToggleBookmark}
@@ -1084,8 +1045,6 @@ export default function App() {
                     onTelemetryAnswer={handleTelemetryAnswer}
                     onToggleBookmark={handleToggleBookmark}
                     onRemoveFromWrongBook={handleRemoveFromWrongBook}
-                    onDrillActiveChange={setReviewDrillActive}
-                    rightRail={sidebarRadarNode}
                   />
                 )}
 
@@ -1192,7 +1151,7 @@ export default function App() {
               aria-live="polite"
               initial={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
               animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, y: 6, filter: 'blur(4px)' }}
+              exit={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
               transition={{ duration: 0.2, ease: EASE_OUT }}
               className="fixed right-5 bottom-5 z-50"
             >

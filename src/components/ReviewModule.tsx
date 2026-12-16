@@ -47,7 +47,6 @@ interface ReviewModuleProps {
   onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
   onToggleBookmark: (questionId: string) => void;
   onRemoveFromWrongBook: (questionId: string) => void;
-  rightRail?: React.ReactNode;
   onDrillActiveChange?: (active: boolean) => void;
 }
 
@@ -69,7 +68,6 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
     onTelemetryAnswer,
     onToggleBookmark,
     onRemoveFromWrongBook,
-    rightRail,
     onDrillActiveChange,
   }) => {
     const [subTab, setSubTab] = useState<ReviewSubTab>('wrong');
@@ -207,19 +205,8 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
     ];
 
     return (
-      <div
-        className={cn(
-          'mx-auto px-4 py-6 sm:px-6',
-          rightRail ? 'max-w-[1380px]' : 'max-w-5xl space-y-5',
-        )}
-      >
-        <div
-          className={
-            rightRail
-              ? 'grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_248px] min-[1380px]:grid-cols-[minmax(0,1fr)_252px]'
-              : 'space-y-5'
-          }
-        >
+      <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6">
+        <div className="space-y-5">
           <div className="min-w-0 space-y-5">
             {/* Sub-navigation SmoothTabs */}
             <div
@@ -754,14 +741,6 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
               </div>
             )}
           </div>
-
-          {rightRail && (
-            <aside aria-label="学习雷达" className="hidden xl:block">
-              <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-0.5">
-                {rightRail}
-              </div>
-            </aside>
-          )}
         </div>
       </div>
     );
