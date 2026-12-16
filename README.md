@@ -106,6 +106,8 @@ mayuan uninstall -y
 
 若使用国内/海外优化线路（CN2 / BGP 等）中转服务器反代源站（源站默认监听 `0.0.0.0:19178`，请先确保源站防火墙放行 `19178/tcp`），可直接复用以下配置：
 
+> **宝塔面板用户推荐**：可直接使用仓库内置的 [`deploy/baota-proxy.conf`](deploy/baota-proxy.conf) 粘贴到宝塔反向代理配置文件，已针对性开启代理层 Gzip（`index.html` 压缩后约 400KB）、5 分钟边缘容灾短缓存、静态资源 7 天缓存与 PWA（`sw.js` / `manifest.webmanifest`）防锁死禁缓存策略。
+
 ### Nginx 反代配置示例
 
 ```nginx
@@ -170,16 +172,16 @@ curl -fsS http://127.0.0.1:19178/healthz
 
 ---
 
-## 📥 离线包直接下载（v2.0.3）
+## 📥 离线包直接下载（v2.0.4）
 
 前往 [GitHub Releases](https://github.com/HugehardJiang/mayuan-exam-prep/releases) 获取各平台免依赖离线包，所有产物均附带 `SHA256SUMS.txt`：
 
 | 适用平台 | 发行包文件名 | 使用方式 |
 | :--- | :--- | :--- |
-| **Linux 服务器** | `mayuan-exam-prep-linux-server-v2.0.3.tar.gz` | 配合 `deploy/install.sh --local-tarball` 离线部署或直接运行 `deploy/serve.py` |
-| **Windows** | `mayuan-exam-prep-windows-v2.0.3.zip` | 解压后双击 `启动软件_Windows.bat` |
-| **macOS** | `mayuan-exam-prep-macos-v2.0.3.zip` | 解压后双击 `启动软件_Mac.command` |
-| **全平台单文件** | `mayuan-exam-prep-offline-singlefile-v2.0.3.html` | 任意现代浏览器直接打开即可离线刷题 |
+| **Linux 服务器** | `mayuan-exam-prep-linux-server-v2.0.4.tar.gz` | 配合 `deploy/install.sh --local-tarball` 离线部署或直接运行 `deploy/serve.py` |
+| **Windows** | `mayuan-exam-prep-windows-v2.0.4.zip` | 解压后双击 `启动软件_Windows.bat` |
+| **macOS** | `mayuan-exam-prep-macos-v2.0.4.zip` | 解压后双击 `启动软件_Mac.command` |
+| **全平台单文件** | `mayuan-exam-prep-offline-singlefile-v2.0.4.html` | 任意现代浏览器直接打开即可离线刷题 |
 | **校验文件** | `SHA256SUMS.txt` | 执行 `sha256sum -c SHA256SUMS.txt` 校验完整性 |
 
 ---

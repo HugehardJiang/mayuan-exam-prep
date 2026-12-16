@@ -34,6 +34,7 @@ import {
   loadMasteredPoints,
   loadRecords,
   loadSectionCursors,
+  loadSideIslandOpen,
   loadSoundEnabled,
   loadTheme,
   loadZenMode,
@@ -51,26 +52,29 @@ import {
   saveMasteredPoints,
   saveRecords,
   saveSectionCursors,
+  saveSideIslandOpen,
   saveSoundEnabled,
   saveTheme,
   saveZenMode,
   toggleBookmarkRecord,
 } from './utils/storage';
 import { BackupModal } from './components/BackupModal';
-import { BuugooLogo, StatusPill } from './components/bui';
+import { BuugooLogo, Drawer, StatusPill } from './components/bui';
 import { ConfettiBurst } from './components/ConfettiBurst';
+import { HeaderToolsPopover, LeftFocusDock } from './components/FocusToolsDock';
 import { Header } from './components/Header';
+import {
+  LearningRadarPanel,
+  type SessionStats,
+  type StudySubMode,
+} from './components/LearningRadarPanel';
 import { MockExamModule } from './components/MockExamModule';
 import { PracticeView } from './components/PracticeView';
 import { ReviewModule } from './components/ReviewModule';
 import { SearchModal } from './components/SearchModal';
 import { SplashScreen } from './components/SplashScreen';
 import { StudyModule } from './components/StudyModule';
-import {
-  type SessionStats,
-  type StudySubMode,
-  WidescreenRails,
-} from './components/WidescreenRails';
+import { useFocusTools } from './hooks/useFocusTools';
 import { prefersReducedMotion } from './lib/motion';
 
 const questionBank = bundledQuestionsRaw as QuestionBank;
@@ -168,6 +172,9 @@ export default function App() {
   } | null>(null);
   const [studyViewMode, setStudyViewMode] = useState<'notes' | 'practice'>('notes');
   const [studySprintActive, setStudySprintActive] = useState(false);
+  const [reviewDrillActive, setReviewDrillActive] = useState(false);
+  const [islandOpen, setIslandOpen] = useState<boolean>(() => loadSideIslandOpen());
+  const [radarDrawerOpen, setRadarDrawerOpen] = useState(false);
   const [zenMode, setZenMode] = useState<boolean>(() => loadZenMode());
   const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
   const [sessionStats, setSessionStats] = useState<SessionStats>({
@@ -300,6 +307,9 @@ export default function App() {
         case STORAGE_KEYS.FONT_SCALE:
           setFontScale(loadFontScale());
           break;
+        case STORAGE_KEYS.SIDE_ISLAND:
+          setIslandOpen(loadSideIslandOpen());
+          break;
       }
     };
     window.addEventListener('storage', onStorage);
@@ -401,13 +411,15 @@ export default function App() {
       setStudySprintActive(false);
       setStudyViewMode('notes');
       handleHighlightPoint(pointId);
-      const el = document.getElementById(`note-point-${pointId}`);
-      if (el) {
-        el.scrollIntoView({
-          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-          block: 'center',
-        });
-      }
+      window.setTimeout(() => {
+        const el = document.getElementById(`note-point-${pointId}`);
+        if (el) {
+          el.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'center',
+          });
+        }
+      }, 120);
     },
     [handleHighlightPoint],
   );
@@ -441,6 +453,16 @@ export default function App() {
       return next;
     });
   }, [soundEnabled, notify]);
+
+  const handleSelectFontScale = useCallback(
+    (next: FontScale) => {
+      playSoftClick(soundEnabled);
+      setFontScale(next);
+      saveFontScale(next);
+      notify(`阅读字号已切换为：${FONT_SCALE_TEXT[next]}`);
+    },
+    [soundEnabled, notify],
+  );
 
   const handleJumpToWeakSection = useCallback((sectionId: string) => {
     setSearchDrill(null);
@@ -651,6 +673,57 @@ export default function App() {
   }, [dedupedAllQuestions, records]);
 
   const studySubMode: StudySubMode = studySprintActive ? 'sprint' : studyViewMode;
+  const focusTools = useFocusTools({ soundEnabled, onNotify: notify });
+
+  const supportsInlineRadar =
+    !searchDrill &&
+    ((activeTab === 'study' && !zenMode && !studySprintActive) ||
+      (activeTab === 'review' && !reviewDrillActive));
+  const showInlineRadar = supportsInlineRadar && islandOpen;
+  const radarTriggerVisibility = showInlineRadar ? 'below-xl' : 'always';
+  const radarSessionAccuracy =
+    sessionStats.answered > 0
+      ? Math.round((sessionStats.correct / sessionStats.answered) * 100)
+      : null;
+
+  const handleOpenRadar = useCallback(() => {
+    if (
+      supportsInlineRadar &&
+      !islandOpen &&
+      typeof window !== 'undefined' &&
+      window.innerWidth >= 1280
+    ) {
+      setIslandOpen(true);
+      saveSideIslandOpen(true);
+      return;
+    }
+    setRadarDrawerOpen(true);
+  }, [supportsInlineRadar, islandOpen]);
+
+  const handleCollapseRadar = useCallback(() => {
+    setIslandOpen(false);
+    saveSideIslandOpen(false);
+  }, []);
+
+  const radarSharedProps = {
+    activeTab,
+    isSearchDrill: Boolean(searchDrill),
+    studySubMode,
+    sessionStats,
+    chapters: questionBank.chapters,
+    questions: dedupedAllQuestions,
+    records,
+    masteredQuestionsCount,
+    totalQuestionsCount: dedupedAllQuestions.length,
+    wrongBookCount,
+    dueReviewCount,
+    redListCount,
+    bookmarkCount,
+    currentNote: mergedNotes[selectedSectionId],
+    masteredPoints,
+    onJumpToWeakSection: handleJumpToWeakSection,
+    onSelectNotePoint: handleSelectNotePoint,
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -671,6 +744,7 @@ export default function App() {
             onTabChange={(tab) => {
               setSearchDrill(null);
               setStudySprintActive(false);
+              setReviewDrillActive(false);
               setActiveTab(tab);
             }}
             theme={theme}
@@ -686,6 +760,20 @@ export default function App() {
             dueReviewCount={dueReviewCount}
             onOpenSearchModal={() => setSearchModalOpen(true)}
             onOpenBackupModal={() => setBackupModalOpen(true)}
+            toolsSlot={
+              <HeaderToolsPopover
+                focusTools={focusTools}
+                zenMode={zenMode}
+                fontScale={fontScale}
+                isSprintActive={Boolean(searchDrill) || studySubMode === 'sprint'}
+                onToggleZenMode={handleToggleZenMode}
+                onSelectFontScale={handleSelectFontScale}
+                onQuickSprint={handleGlobalQuickSprint}
+              />
+            }
+            radarTriggerVisibility={radarTriggerVisibility}
+            radarSessionAccuracy={radarSessionAccuracy}
+            onOpenRadar={handleOpenRadar}
           />
 
           <main className="pb-12">
@@ -743,6 +831,15 @@ export default function App() {
                     onSprintActiveChange={setStudySprintActive}
                     zenMode={zenMode}
                     onExitZenMode={handleToggleZenMode}
+                    rightRail={
+                      showInlineRadar ? (
+                        <LearningRadarPanel
+                          variant="sidebar"
+                          onCollapse={handleCollapseRadar}
+                          {...radarSharedProps}
+                        />
+                      ) : undefined
+                    }
                     onRecordAnswer={handleRecordAnswer}
                     onToggleBookmark={handleToggleBookmark}
                   />
@@ -773,43 +870,52 @@ export default function App() {
                     onRecordAnswer={handleRecordAnswer}
                     onToggleBookmark={handleToggleBookmark}
                     onRemoveFromWrongBook={handleRemoveFromWrongBook}
+                    onDrillActiveChange={setReviewDrillActive}
+                    rightRail={
+                      showInlineRadar ? (
+                        <LearningRadarPanel
+                          variant="sidebar"
+                          onCollapse={handleCollapseRadar}
+                          {...radarSharedProps}
+                        />
+                      ) : undefined
+                    }
                   />
                 )}
               </div>
             )}
 
-            <footer className="mx-auto mt-10 flex max-w-6xl items-center justify-center gap-2 border-t border-black/[0.06] px-4 pt-6 text-xs text-zinc-400 sm:px-6 dark:border-white/[0.08] dark:text-zinc-500">
+            <footer className="mx-auto mt-10 flex max-w-[1380px] items-center justify-center gap-2 border-t border-black/[0.06] px-4 pt-6 text-xs text-zinc-400 sm:px-6 dark:border-white/[0.08] dark:text-zinc-500">
               <BuugooLogo size={15} />
               <span>布谷 · 马原备考通 · 离线优先本地存储</span>
             </footer>
           </main>
 
-          <WidescreenRails
-            activeTab={activeTab}
-            isSearchDrill={Boolean(searchDrill)}
-            studySubMode={studySubMode}
-            soundEnabled={soundEnabled}
+          <LeftFocusDock
+            focusTools={focusTools}
             zenMode={zenMode}
             fontScale={fontScale}
-            sessionStats={sessionStats}
-            chapters={questionBank.chapters}
-            questions={dedupedAllQuestions}
-            records={records}
-            masteredQuestionsCount={masteredQuestionsCount}
-            totalQuestionsCount={dedupedAllQuestions.length}
-            wrongBookCount={wrongBookCount}
-            dueReviewCount={dueReviewCount}
-            redListCount={redListCount}
-            bookmarkCount={bookmarkCount}
-            currentNote={mergedNotes[selectedSectionId]}
-            masteredPoints={masteredPoints}
+            isSprintActive={Boolean(searchDrill) || studySubMode === 'sprint'}
             onToggleZenMode={handleToggleZenMode}
             onCycleFontScale={handleCycleFontScale}
             onQuickSprint={handleGlobalQuickSprint}
-            onJumpToWeakSection={handleJumpToWeakSection}
-            onSelectNotePoint={handleSelectNotePoint}
-            onNotify={notify}
           />
+
+          <Drawer
+            open={radarDrawerOpen}
+            onClose={() => setRadarDrawerOpen(false)}
+            side="right"
+            title="布谷学习雷达"
+            description="实时刷题状态与当前上下文助手"
+          >
+            <div className="p-4">
+              <LearningRadarPanel
+                variant="drawer"
+                onAfterNavigate={() => setRadarDrawerOpen(false)}
+                {...radarSharedProps}
+              />
+            </div>
+          </Drawer>
         </div>
 
         <SearchModal

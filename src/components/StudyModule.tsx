@@ -54,6 +54,7 @@ interface StudyModuleProps {
   onSprintActiveChange?: (active: boolean) => void;
   zenMode?: boolean;
   onExitZenMode?: () => void;
+  rightRail?: React.ReactNode;
   onRecordAnswer: (
     questionId: string,
     isCorrect: boolean,
@@ -95,6 +96,7 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
   onSprintActiveChange,
   zenMode = false,
   onExitZenMode,
+  rightRail,
   onRecordAnswer,
   onToggleBookmark,
 }) => {
@@ -245,7 +247,7 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
   const activeViewMode = sectionQuestions.length === 0 ? 'notes' : viewMode;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6">
+    <div className="mx-auto max-w-[1380px] space-y-4 px-4 py-5 sm:px-6">
       {!zenMode && (
         <DailyMomentumBar
           stats={dailyStats}
@@ -345,7 +347,9 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
             className={
               zenMode
                 ? 'mx-auto max-w-3xl'
-                : 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)]'
+                : rightRail
+                  ? 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)] xl:grid-cols-[256px_minmax(0,1fr)_236px] min-[1380px]:grid-cols-[272px_minmax(0,1fr)_252px]'
+                  : 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)] min-[1380px]:grid-cols-[272px_minmax(0,1fr)]'
             }
           >
             {/* Desktop Sidebar */}
@@ -465,6 +469,14 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
                 />
               )}
             </div>
+
+            {!zenMode && rightRail && (
+              <aside aria-label="学习雷达" className="hidden xl:block">
+                <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-0.5">
+                  {rightRail}
+                </div>
+              </aside>
+            )}
           </div>
         </>
       )}
