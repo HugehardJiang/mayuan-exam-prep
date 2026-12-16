@@ -172,16 +172,16 @@ curl -fsS http://127.0.0.1:19178/healthz
 
 ---
 
-## 📥 离线包直接下载（v2.0.5）
+## 📥 离线包直接下载（v2.0.6）
 
 前往 [GitHub Releases](https://github.com/HugehardJiang/mayuan-exam-prep/releases) 获取各平台免依赖离线包，所有产物均附带 `SHA256SUMS.txt`：
 
 | 适用平台 | 发行包文件名 | 使用方式 |
 | :--- | :--- | :--- |
-| **Linux 服务器** | `mayuan-exam-prep-linux-server-v2.0.5.tar.gz` | 配合 `deploy/install.sh --local-tarball` 离线部署或直接运行 `deploy/serve.py` |
-| **Windows** | `mayuan-exam-prep-windows-v2.0.5.zip` | 解压后双击 `启动软件_Windows.bat` |
-| **macOS** | `mayuan-exam-prep-macos-v2.0.5.zip` | 解压后双击 `启动软件_Mac.command` |
-| **全平台单文件** | `mayuan-exam-prep-offline-singlefile-v2.0.5.html` | 任意现代浏览器直接打开即可离线刷题 |
+| **Linux 服务器** | `mayuan-exam-prep-linux-server-v2.0.6.tar.gz` | 配合 `deploy/install.sh --local-tarball` 离线部署或直接运行 `deploy/serve.py` |
+| **Windows** | `mayuan-exam-prep-windows-v2.0.6.zip` | 解压后双击 `启动软件_Windows.bat` |
+| **macOS** | `mayuan-exam-prep-macos-v2.0.6.zip` | 解压后双击 `启动软件_Mac.command` |
+| **全平台单文件** | `mayuan-exam-prep-offline-singlefile-v2.0.6.html` | 任意现代浏览器直接打开即可离线刷题 |
 | **校验文件** | `SHA256SUMS.txt` | 执行 `sha256sum -c SHA256SUMS.txt` 校验完整性 |
 
 ---

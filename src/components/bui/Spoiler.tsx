@@ -150,20 +150,16 @@ function unionRects(rects: DOMRect[]): Box {
   return { left, top, right, bottom };
 }
 
-function fitCanvas(
-  canvas: HTMLCanvasElement,
-  ctx: CanvasRenderingContext2D,
-  root: HTMLElement,
-  text: HTMLElement,
-) {
-  // Read all DOM geometry before mutating canvas styles (zero layout thrashing)
+function fitCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, text: HTMLElement) {
   const lines = Array.from(text.getClientRects());
   if (lines.length === 0) return null;
 
   const bounds = unionRects(lines);
-  const rootRect = root.getBoundingClientRect();
-  const offsetLeft = bounds.left - rootRect.left;
-  const offsetTop = bounds.top - rootRect.top;
+  canvas.style.left = '0px';
+  canvas.style.top = '0px';
+  const origin = canvas.getBoundingClientRect();
+  const offsetLeft = bounds.left - origin.left;
+  const offsetTop = bounds.top - origin.top;
 
   const width = bounds.right - bounds.left;
   const height = bounds.bottom - bounds.top;
@@ -434,7 +430,7 @@ export function Spoiler({
     };
 
     const layout = () => {
-      const fitted = fitCanvas(canvas, ctx, root, text);
+      const fitted = fitCanvas(canvas, ctx, text);
       if (!fitted) return;
       ({ width, height, boxes } = fitted);
       specks = makeSpecks(boxes);
@@ -466,6 +462,21 @@ export function Spoiler({
     const seen = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? true;
       if (visible) {
+        if (!waveRef.current) {
+          const lines = Array.from(text.getClientRects());
+          if (lines.length > 0) {
+            const bounds = unionRects(lines);
+            const curW = bounds.right - bounds.left;
+            const curH = bounds.bottom - bounds.top;
+            if (
+              lines.length !== boxes.length ||
+              Math.abs(curW - width) > 0.5 ||
+              Math.abs(curH - height) > 0.5
+            ) {
+              layout();
+            }
+          }
+        }
         startOrDraw();
       } else {
         unregisterTicker(draw);

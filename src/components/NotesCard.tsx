@@ -242,7 +242,7 @@ export const NotesCard: React.FC<NotesCardProps> = React.memo(
                     key={pt.id}
                     id={`note-point-${pt.id}`}
                     className={cn(
-                      'bui-cv-auto rounded-xl border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300',
+                      'rounded-xl border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300',
                       isMastered
                         ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20'
                         : 'border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-900/40',
