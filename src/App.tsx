@@ -1,6 +1,7 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import bundledQuestionsRaw from './data/questions.json';
+import vaultEncRaw from './data/vault.enc.json';
 import { EASE_OUT } from './lib/motion';
 import type {
   ActiveTab,
@@ -14,6 +15,8 @@ import type {
   SectionNote,
   TelemetryAnswerMeta,
   ThemeMode,
+  VaultEnvelope,
+  VaultPayload,
 } from './types';
 import { fetchExternalNotes, getBundledNotes } from './utils/notesLoader';
 import { buildQuickSprintQuestions, dedupeStudyQuestions } from './utils/questionUtils';
@@ -29,6 +32,7 @@ import {
   type FontScale,
   STORAGE_KEYS,
   applyAnswerRecord,
+  clearVaultKey,
   isDueForEbbinghaus,
   loadActiveBank,
   loadAutoAdvance,
@@ -45,6 +49,7 @@ import {
   loadSideIslandOpen,
   loadSoundEnabled,
   loadTheme,
+  loadVaultKey,
   loadZenMode,
   onStorageError,
   recordDailyActivity,
@@ -63,9 +68,11 @@ import {
   saveSideIslandOpen,
   saveSoundEnabled,
   saveTheme,
+  saveVaultKey,
   saveZenMode,
   toggleBookmarkRecord,
 } from './utils/storage';
+import { decryptVaultWithPasscode, decryptVaultWithRawKey } from './utils/vaultCrypto';
 import { BackupModal } from './components/BackupModal';
 import { BuugooLogo, Drawer, StatusPill } from './components/bui';
 import { ConfettiBurst } from './components/ConfettiBurst';
@@ -83,10 +90,13 @@ import { SearchModal } from './components/SearchModal';
 import { SplashScreen } from './components/SplashScreen';
 import { StudyModule } from './components/StudyModule';
 import { TelemetrySetupModal } from './components/TelemetrySetupModal';
+import { VaultModule } from './components/VaultModule';
+import { VaultUnlockModal } from './components/VaultUnlockModal';
 import { useConfigureFocusTools } from './hooks/useFocusTools';
 import { prefersReducedMotion } from './lib/motion';
 
 const questionBank = bundledQuestionsRaw as QuestionBank;
+const vaultEnvelope = vaultEncRaw as VaultEnvelope;
 const GOAL_CYCLE = [20, 30, 50, 80] as const;
 const FONT_SCALE_CYCLE: FontScale[] = ['normal', 'large', 'xlarge'];
 const FONT_SCALE_TEXT: Record<FontScale, string> = {
@@ -199,6 +209,24 @@ export default function App() {
   const [telemetryMap, setTelemetryMap] = useState<Record<string, QuestionTelemetryStat>>({});
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const setupPromptedRef = useRef(false);
+  const [vaultData, setVaultData] = useState<VaultPayload | null>(null);
+  const [vaultModalOpen, setVaultModalOpen] = useState(false);
+
+  useEffect(() => {
+    const savedKey = loadVaultKey();
+    if (!savedKey) return;
+    let cancelled = false;
+    decryptVaultWithRawKey(vaultEnvelope, savedKey)
+      .then((payload) => {
+        if (!cancelled) setVaultData(payload);
+      })
+      .catch(() => {
+        clearVaultKey();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -823,6 +851,36 @@ export default function App() {
     [],
   );
 
+  const handleSecretTrigger = useCallback(() => {
+    if (vaultData) {
+      setSearchDrill(null);
+      setActiveTab('vault');
+      return;
+    }
+    setVaultModalOpen(true);
+  }, [vaultData]);
+
+  const handleUnlockVault = useCallback(
+    async (passcode: string) => {
+      const { payload, rawKeyB64 } = await decryptVaultWithPasscode(vaultEnvelope, passcode);
+      saveVaultKey(rawKeyB64);
+      setVaultData(payload);
+      setVaultModalOpen(false);
+      setSearchDrill(null);
+      setActiveTab('vault');
+      playMilestoneSound(soundEnabled);
+      notify('私密冲刺资料已解锁');
+    },
+    [soundEnabled, notify],
+  );
+
+  const handleLockVault = useCallback(() => {
+    clearVaultKey();
+    setVaultData(null);
+    setActiveTab((cur) => (cur === 'vault' ? 'study' : cur));
+    notify('私密资料已上锁隐藏');
+  }, [notify]);
+
   const currentSectionNote = mergedNotes[selectedSectionId];
 
   const radarSharedProps = useMemo(
@@ -929,6 +987,8 @@ export default function App() {
             radarTriggerVisibility={radarTriggerVisibility}
             radarSessionAccuracy={radarSessionAccuracy}
             onOpenRadar={handleOpenRadar}
+            vaultUnlocked={Boolean(vaultData)}
+            onSecretTrigger={handleSecretTrigger}
           />
 
           <main className="pb-12">
@@ -1028,6 +1088,14 @@ export default function App() {
                     rightRail={sidebarRadarNode}
                   />
                 )}
+
+                {activeTab === 'vault' && vaultData && (
+                  <VaultModule
+                    data={vaultData}
+                    soundEnabled={soundEnabled}
+                    onLock={handleLockVault}
+                  />
+                )}
               </div>
             )}
 
@@ -1099,6 +1167,12 @@ export default function App() {
               if (res) setTelemetryMap(res.questions);
             });
           }}
+        />
+
+        <VaultUnlockModal
+          open={vaultModalOpen}
+          onClose={() => setVaultModalOpen(false)}
+          onSubmitPasscode={handleUnlockVault}
         />
 
         <ConfettiBurst trigger={confettiTrigger} />

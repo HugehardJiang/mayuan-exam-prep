@@ -5,10 +5,11 @@ import {
   PanelRightOpen,
   RotateCcw,
   Search,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { FOCUS_RING } from '../lib/motion';
 import { cn } from '../lib/utils';
 import type { ActiveTab, ThemeMode } from '../types';
@@ -31,6 +32,8 @@ interface HeaderProps {
   radarTriggerVisibility: 'always' | 'below-xl';
   radarSessionAccuracy?: number | null;
   onOpenRadar: () => void;
+  vaultUnlocked?: boolean;
+  onSecretTrigger?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = React.memo(
@@ -51,8 +54,24 @@ export const Header: React.FC<HeaderProps> = React.memo(
     radarTriggerVisibility,
     radarSessionAccuracy,
     onOpenRadar,
+    vaultUnlocked = false,
+    onSecretTrigger,
   }) => {
     const [editingDate, setEditingDate] = useState(false);
+    const logoClickTimestampsRef = useRef<number[]>([]);
+
+    const handleLogoTap = () => {
+      if (!onSecretTrigger) return;
+      const now = Date.now();
+      const recent = logoClickTimestampsRef.current.filter((t) => now - t <= 2500);
+      recent.push(now);
+      if (recent.length >= 5) {
+        logoClickTimestampsRef.current = [];
+        onSecretTrigger();
+      } else {
+        logoClickTimestampsRef.current = recent;
+      }
+    };
 
     const daysLeft = useMemo(() => {
       const [y, m, d] = examDate.split('-').map(Number);
@@ -65,8 +84,8 @@ export const Header: React.FC<HeaderProps> = React.memo(
 
     const badgeCount = dueReviewCount > 0 ? dueReviewCount : wrongBookCount;
 
-    const navItems: SmoothTabItem[] = useMemo(
-      () => [
+    const navItems: SmoothTabItem[] = useMemo(() => {
+      const base: SmoothTabItem[] = [
         { id: 'study', title: '学习刷题', icon: BookOpen },
         { id: 'mock', title: '全真模考', icon: Clock },
         {
@@ -76,9 +95,12 @@ export const Header: React.FC<HeaderProps> = React.memo(
           badge: badgeCount > 0 ? badgeCount : undefined,
           badgeTone: dueReviewCount > 0 ? 'danger' : 'default',
         },
-      ],
-      [badgeCount, dueReviewCount],
-    );
+      ];
+      if (vaultUnlocked) {
+        base.push({ id: 'vault', title: '冲刺资料', icon: Sparkles });
+      }
+      return base;
+    }, [badgeCount, dueReviewCount, vaultUnlocked]);
 
     const countdownLabel =
       daysLeft === null
@@ -95,7 +117,9 @@ export const Header: React.FC<HeaderProps> = React.memo(
           {/* Left: Logo + App Title + Exam Countdown Pill */}
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <BuugooLogo size={24} />
+              <span onClick={handleLogoTap} className="inline-flex shrink-0 select-none">
+                <BuugooLogo size={24} />
+              </span>
               <span className="truncate text-[15px] leading-none font-semibold tracking-tight text-zinc-950 dark:text-white">
                 马原备考通
               </span>

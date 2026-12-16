@@ -155,8 +155,10 @@ export interface MockExamRecord {
   items: MockExamItemResult[];
 }
 
-export type ActiveTab = 'study' | 'mock' | 'review';
+export type ActiveTab = 'study' | 'mock' | 'review' | 'vault';
 export type ThemeMode = 'light' | 'dark';
+
+export * from './vault';
 
 export interface TelemetryTrap {
   key: string;

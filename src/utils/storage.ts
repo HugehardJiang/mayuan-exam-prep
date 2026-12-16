@@ -25,6 +25,7 @@ export const STORAGE_KEYS = {
   ZEN_MODE: 'mayuan_prep_v1_zen_mode',
   FONT_SCALE: 'mayuan_prep_v1_font_scale',
   SCRATCHPAD: 'mayuan_prep_v1_scratchpad',
+  VAULT_KEY: 'mayuan_prep_v1_vault_key',
 } as const;
 
 export type FontScale = 'normal' | 'large' | 'xlarge';
@@ -614,4 +615,25 @@ export function loadScratchpad(): string {
 
 export function saveScratchpad(text: string): void {
   safeSetString(STORAGE_KEYS.SCRATCHPAD, text);
+}
+
+export function loadVaultKey(): string | null {
+  try {
+    const val = localStorage.getItem(STORAGE_KEYS.VAULT_KEY);
+    return val && val.length > 0 ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveVaultKey(keyB64: string): void {
+  safeSetString(STORAGE_KEYS.VAULT_KEY, keyB64);
+}
+
+export function clearVaultKey(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.VAULT_KEY);
+  } catch {
+    // ignore
+  }
 }
