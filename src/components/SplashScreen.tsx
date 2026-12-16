@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EASE_OUT, enterStyle, prefersReducedMotion } from '../lib/motion';
-import { BuugooLogo, StatusPill } from './bui';
+import { BuugooBirdArt, StatusPill } from './bui';
 
 interface SplashScreenProps {
   daysLeft: number | null;
@@ -86,24 +86,21 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ daysLeft, streakDays
           />
 
           <div className="relative z-10 flex max-w-md flex-col items-center text-center">
-            {/* Buugoo Brand Mark */}
-            <div
-              style={enterStyle(0)}
-              className="bui-enter mb-5 flex size-20 items-center justify-center rounded-2xl border border-black/[0.1] bg-zinc-50/80 shadow-xs dark:border-white/[0.12] dark:bg-zinc-900/70"
-            >
-              <BuugooLogo size={56} />
+            {/* Buugoo Cuckoo Bird Art */}
+            <div style={enterStyle(0)} className="bui-enter mb-3">
+              <BuugooBirdArt />
             </div>
 
-            <div
-              style={enterStyle(1)}
-              className="bui-enter mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.1] bg-zinc-50 px-3 py-1 text-[11px] font-semibold tracking-[0.2em] text-[#15852A] uppercase dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#3BB44B]"
+            <p
+              style={{
+                ...enterStyle(1),
+                fontFamily:
+                  '"Iowan Old Style", "Palatino Linotype", Georgia, "Noto Serif SC", "Songti SC", serif',
+              }}
+              className="bui-enter mb-4 indent-[0.35em] text-[15px] tracking-[0.35em] text-zinc-600 dark:text-zinc-400"
             >
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-[#2CD242] dark:bg-[#3BB44B]"
-              />
-              <span>BUUGOO STUDY</span>
-            </div>
+              布谷
+            </p>
 
             <h1
               style={enterStyle(2)}

@@ -779,8 +779,8 @@ export default function App() {
             )}
 
             <footer className="mx-auto mt-10 flex max-w-6xl items-center justify-center gap-2 border-t border-black/[0.06] px-4 pt-6 text-xs text-zinc-400 sm:px-6 dark:border-white/[0.08] dark:text-zinc-500">
-              <BuugooLogo size={16} />
-              <span>Buugoo · 马原备考通 · 离线优先本地存储</span>
+              <BuugooLogo size={15} />
+              <span>布谷 · 马原备考通 · 离线优先本地存储</span>
             </footer>
           </main>
 

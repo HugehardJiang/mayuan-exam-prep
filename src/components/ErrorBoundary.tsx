@@ -76,14 +76,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       <div className="flex min-h-screen items-center justify-center bg-white px-4 py-10 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
         <Card radius="3xl" className="w-full max-w-lg p-6 sm:p-7">
           <div className="mb-4 flex items-center gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-            <BuugooLogo size={28} />
+            <BuugooLogo size={26} />
             <span className="text-sm font-bold tracking-tight text-zinc-950 dark:text-white">
-              Buugoo
+              布谷 · 马原备考通
             </span>
-            <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-700">
-              |
-            </span>
-            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">马原备考通</span>
           </div>
 
           <div className="mb-5 flex items-center gap-3.5">

@@ -1,9 +1,9 @@
-# Buugoo · 马原备考通 —《马克思主义基本原理》离线备考与机考模拟系统
+# 布谷 (Buugoo) · 马原备考通 —《马克思主义基本原理》离线备考与机考模拟系统
 
 [![CI Quality Gate](https://github.com/HugehardJiang/mayuan-exam-prep/actions/workflows/ci.yml/badge.svg)](https://github.com/HugehardJiang/mayuan-exam-prep/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-zinc.svg)](LICENSE)
 
-由 **Buugoo** 出品，基于 **BUI 2.0 极简黑白建筑美学（Zinc / Monochrome Architectural UI）** 全面打造的 **Buugoo · 马原备考通**（《马克思主义基本原理》备考与全真机考模拟系统）。纯前端静态构建，支持 **PWA 离线安装**、**Linux 服务器一键部署与平滑升级**、**Docker Compose 容器化部署** 以及 **Windows / macOS / 单文件离线使用**。
+由 **布谷 (Buugoo)** 出品，基于 **BUI 2.0 极简黑白建筑美学（Zinc / Monochrome Architectural UI）** 全面打造的 **布谷 (Buugoo) · 马原备考通**（《马克思主义基本原理》备考与全真机考模拟系统）。纯前端静态构建，支持 **PWA 离线安装**、**Linux 服务器一键部署与平滑升级**、**Docker Compose 容器化部署** 以及 **Windows / macOS / 单文件离线使用**。
 
 完整收录 **三套期末题库共 1,813 题**（去重后 1,623 题），覆盖「先背知识点（挖空自测）→ 章节刷题（24 秒配速 + 考点速查）→ 30 分钟全真机考模拟 → 错题本与艾宾浩斯抗遗忘复习」全流程。
 
@@ -170,16 +170,16 @@ curl -fsS http://127.0.0.1:19178/healthz
 
 ---
 
-## 📥 离线包直接下载（v2.0.2）
+## 📥 离线包直接下载（v2.0.3）
 
 前往 [GitHub Releases](https://github.com/HugehardJiang/mayuan-exam-prep/releases) 获取各平台免依赖离线包，所有产物均附带 `SHA256SUMS.txt`：
 
 | 适用平台 | 发行包文件名 | 使用方式 |
 | :--- | :--- | :--- |
-| **Linux 服务器** | `mayuan-exam-prep-linux-server-v2.0.2.tar.gz` | 配合 `deploy/install.sh --local-tarball` 离线部署或直接运行 `deploy/serve.py` |
-| **Windows** | `mayuan-exam-prep-windows-v2.0.2.zip` | 解压后双击 `启动软件_Windows.bat` |
-| **macOS** | `mayuan-exam-prep-macos-v2.0.2.zip` | 解压后双击 `启动软件_Mac.command` |
-| **全平台单文件** | `mayuan-exam-prep-offline-singlefile-v2.0.2.html` | 任意现代浏览器直接打开即可离线刷题 |
+| **Linux 服务器** | `mayuan-exam-prep-linux-server-v2.0.3.tar.gz` | 配合 `deploy/install.sh --local-tarball` 离线部署或直接运行 `deploy/serve.py` |
+| **Windows** | `mayuan-exam-prep-windows-v2.0.3.zip` | 解压后双击 `启动软件_Windows.bat` |
+| **macOS** | `mayuan-exam-prep-macos-v2.0.3.zip` | 解压后双击 `启动软件_Mac.command` |
+| **全平台单文件** | `mayuan-exam-prep-offline-singlefile-v2.0.3.html` | 任意现代浏览器直接打开即可离线刷题 |
 | **校验文件** | `SHA256SUMS.txt` | 执行 `sha256sum -c SHA256SUMS.txt` 校验完整性 |
 
 ---

@@ -283,7 +283,7 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
               <span className="flex min-w-0 items-center gap-2 text-zinc-600 dark:text-zinc-300">
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-[#15852A] dark:bg-[#3BB44B]"
+                  className="size-1.5 shrink-0 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
                 />
                 <span className="truncate font-medium">
                   专注模式 · {currentInfo.chapter.title} · {currentInfo.section.title}

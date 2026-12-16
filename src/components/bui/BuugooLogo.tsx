@@ -1,4 +1,5 @@
 import React from 'react';
+import buugooLogoUrl from '../../assets/buugoo-logo.png';
 import { cn } from '../../lib/utils';
 
 export interface BuugooLogoProps {
@@ -7,41 +8,22 @@ export interface BuugooLogoProps {
   'aria-hidden'?: boolean;
 }
 
-/** Buugoo leaf & bean mark synced from F:\Projects\bui\public\logo.svg, reactive to .dark class. */
+/** Buugoo folded-wing "b" mark synced from D:\Project\buugoo\web\public\logo.png. */
 export const BuugooLogo: React.FC<BuugooLogoProps> = ({
   size = 28,
   className,
   'aria-hidden': ariaHidden = true,
 }) => {
   return (
-    <svg
+    <img
+      src={buugooLogoUrl}
+      alt=""
       width={size}
       height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
+      draggable={false}
       aria-hidden={ariaHidden}
-      className={cn('shrink-0', className)}
-    >
-      <path
-        className="fill-[#0C0C0C]/82 dark:fill-white"
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M12.3648 24.1405C14.6064 28.0604 20.8103 29.697 24.6929 27.4339C27.8845 25.5736 29.3086 21.2027 28.4693 17.5285C28.1096 15.9541 27.1074 14.6134 25.8747 13.5825C25.6863 13.425 25.4956 13.2735 25.3027 13.1283C25.774 13.6388 26.1977 14.2131 26.5602 14.8471C28.9673 19.0563 27.7712 24.3031 23.8886 26.5662C20.006 28.8294 14.9072 27.2517 12.5001 23.0425C11.8755 21.9504 11.4935 20.7884 11.3381 19.6268C11.2795 21.2244 11.6024 22.8074 12.3648 24.1405Z"
-      />
-      <path
-        className="fill-[#111111] dark:fill-white"
-        d="M25.9168 19.2687C25.9168 22.5942 23.2465 25.2901 19.9526 25.2901C16.6586 25.2901 13.9883 22.5942 13.9883 19.2687C13.9883 15.9431 16.6586 13.2472 19.9526 13.2472C23.2465 13.2472 25.9168 15.9431 25.9168 19.2687Z"
-      />
-      <path
-        className="fill-[#2CD242] dark:fill-[#3BB44B]"
-        d="M10.5093 17.5201C10.4205 16.8417 5.69462 7.16362 10.5094 5.17374C15.3243 3.18386 18.1576 2.81449 18.1576 2.81449C18.1576 2.81449 21.164 2.36224 23.329 0.281899C25.4941 -1.79844 22.3677 8.24902 21.164 10.3294C19.9603 12.4097 17.4636 12.1383 16.037 13.5403C14.6104 14.9423 13.3087 17.5201 13.3087 17.5201C13.3087 17.5201 12.6435 15.4945 12.6435 13.5403C12.6435 11.5861 17.4191 6.16869 17.4191 6.16869C19.5143 4.72151 13.9863 7.71925 12.0247 11.6409C10.4521 14.7848 10.4842 17.1024 10.5129 17.5484C10.5259 17.6546 10.5195 17.6504 10.5129 17.5484C10.5119 17.5397 10.5107 17.5303 10.5093 17.5201Z"
-      />
-      <path
-        className="fill-[#2CD242] dark:fill-[#3BB44B]"
-        d="M10.9942 20.2939C10.5685 20.3508 4.49534 23.3781 3.24664 20.2939C1.99795 17.2096 1.76616 15.3947 1.76616 15.3947C1.76616 15.3947 1.48236 13.4689 0.176898 12.082C-1.12857 10.6952 5.17645 12.6979 6.48191 13.4689C7.78736 14.24 7.61708 15.8393 8.49684 16.7531C9.37661 17.6669 10.9942 18.5007 10.9942 18.5007C10.9942 18.5007 9.72314 18.9269 8.49684 18.9269C7.27054 18.9269 3.871 15.8677 3.871 15.8677C2.96285 14.5256 4.84401 18.0667 7.30491 19.3232C9.27778 20.3306 10.7321 20.31 11.012 20.2916C11.0786 20.2833 11.076 20.2874 11.012 20.2916C11.0066 20.2923 11.0006 20.2931 10.9942 20.2939Z"
-      />
-    </svg>
+      className={cn('shrink-0 object-contain select-none dark:invert', className)}
+    />
   );
 };
 
@@ -51,7 +33,7 @@ export interface BuugooBrandMarkProps {
   className?: string;
 }
 
-/** Combined Buugoo wordmark lockup matching F:\Projects\bui\components\landing\header.tsx. */
+/** Combined Buugoo wordmark lockup matching D:\Project\buugoo\web\src\components\PublicHeader.vue. */
 export const BuugooBrandMark: React.FC<BuugooBrandMarkProps> = ({
   logoSize = 26,
   subtitle = '马原备考通',
@@ -61,7 +43,7 @@ export const BuugooBrandMark: React.FC<BuugooBrandMarkProps> = ({
     <div className={cn('flex min-w-0 items-center gap-2', className)}>
       <BuugooLogo size={logoSize} />
       <span className="shrink-0 text-[15px] font-bold tracking-tight text-zinc-950 dark:text-white">
-        Buugoo
+        布谷
       </span>
       {subtitle && (
         <>
@@ -74,5 +56,91 @@ export const BuugooBrandMark: React.FC<BuugooBrandMarkProps> = ({
         </>
       )}
     </div>
+  );
+};
+
+export interface BuugooBirdArtProps {
+  width?: number;
+  height?: number;
+  className?: string;
+  'aria-hidden'?: boolean;
+}
+
+/** Ink-brush cuckoo bird perched on sage-leaf branch synced from D:\Project\buugoo\web\index.html. */
+export const BuugooBirdArt: React.FC<BuugooBirdArtProps> = ({
+  width = 168,
+  height = 91,
+  className,
+  'aria-hidden': ariaHidden = true,
+}) => {
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 96 52"
+      aria-hidden={ariaHidden}
+      className={cn('overflow-visible select-none', className)}
+    >
+      <g className="buugoo-bird-art">
+        <path
+          d="M2 45.6 C 20 43.4, 46 44.6, 82 42 C 83.4 41.9, 83.6 42.6, 82.4 42.9 C 50 46.2, 22 46.8, 2.4 46.7 Z"
+          fillOpacity={0.5}
+          className="fill-[#141413] dark:fill-[#f4f4f5]"
+        />
+        <path
+          d="M62 43.3 C 66 41.2, 70 38.9, 74.6 38.2"
+          fill="none"
+          strokeOpacity={0.42}
+          strokeWidth={1}
+          strokeLinecap="round"
+          className="stroke-[#141413] dark:stroke-[#f4f4f5]"
+        />
+        <path
+          d="M71.4 38.6 C 73.6 35.8, 77.4 35, 79.6 36 C 77.8 38.6, 74.6 39.6, 71.4 38.6 Z"
+          fillOpacity={0.8}
+          className="fill-[#5b7a4a] dark:fill-[#7fa36b]"
+        />
+        <path
+          d="M66.4 41 C 67 38.2, 69.2 36.4, 71.4 36.2 C 71 38.6, 69 40.4, 66.4 41 Z"
+          fillOpacity={0.5}
+          className="fill-[#5b7a4a] dark:fill-[#7fa36b]"
+        />
+        <g className="buugoo-bird-body">
+          <path
+            d="M42.2 38.2 L 41.3 43.8 M 46.8 37.2 L 47.2 43.4"
+            fill="none"
+            strokeWidth={1.1}
+            strokeLinecap="round"
+            className="stroke-[#141413] dark:stroke-[#f4f4f5]"
+          />
+          <path
+            d="M66 15.6 L 60.6 13.6 C 59.6 10.6, 56.8 8.9, 53.6 9.1 C 50.2 9.3, 47.6 11.6, 46.8 14.8 C 44.5 16.6, 40 18.4, 35.2 21.4 C 30.6 24.4, 26.8 28, 24 31.4 L 6 40.6 L 7.4 42.2 L 26.6 35.2 C 30.4 37.8, 36 39.2, 41.4 38.6 C 48.6 37.8, 54.6 33, 57.2 26.4 C 58.6 22.6, 59.4 19.6, 60.4 17.6 Z"
+            fillOpacity={0.9}
+            className="fill-[#141413] dark:fill-[#f4f4f5]"
+          />
+          <g
+            fill="none"
+            strokeWidth={0.9}
+            strokeLinecap="round"
+            className="stroke-[#ffffff] dark:stroke-[#09090b]"
+          >
+            <path d="M33 25.6 C 38 26.8, 44.4 26.6, 50.4 23.2" strokeOpacity={0.6} />
+            <path d="M30.4 29 C 36 31, 42.6 30.8, 48 28" strokeOpacity={0.42} />
+            <path d="M24.4 33.2 L 10.6 40.2" strokeOpacity={0.4} strokeWidth={0.7} />
+            <path
+              d="M45.8 34.4 l 2.6 -1.3 M 49.4 32.4 l 2.2 -1.3 M 52.4 29.9 l 1.8 -1.3"
+              strokeOpacity={0.3}
+              strokeWidth={0.7}
+            />
+          </g>
+          <circle cx={55.3} cy={13.5} r={1.05} className="fill-[#ffffff] dark:fill-[#09090b]" />
+        </g>
+      </g>
+      <g className="buugoo-bird-dots">
+        <circle cx={76} cy={20} r={1.6} className="fill-[#5b7a4a] dark:fill-[#7fa36b]" />
+        <circle cx={82} cy={20} r={1.6} className="fill-[#5b7a4a] dark:fill-[#7fa36b]" />
+        <circle cx={88} cy={20} r={1.6} className="fill-[#5b7a4a] dark:fill-[#7fa36b]" />
+      </g>
+    </svg>
   );
 };

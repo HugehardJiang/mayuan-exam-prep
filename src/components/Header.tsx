@@ -77,9 +77,9 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Left: Buugoo Brand Lockup + Exam Countdown Pill */}
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <BuugooLogo size={26} />
+            <BuugooLogo size={24} />
             <span className="shrink-0 text-[15px] font-bold tracking-tight text-zinc-950 dark:text-white">
-              Buugoo
+              布谷
             </span>
             <span aria-hidden="true" className="shrink-0 text-zinc-300 dark:text-zinc-700">
               |

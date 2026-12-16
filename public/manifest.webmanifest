@@ -1,7 +1,7 @@
 {
-  "name": "Buugoo · 马原备考通 —《马克思主义基本原理》机考备考系统",
-  "short_name": "Buugoo 马原",
-  "description": "Buugoo 极简黑白建筑学习空间 · 三套题库 1813 题 · 知识点精背 + 30 分钟机考模拟 + 艾宾浩斯错题本",
+  "name": "布谷 · 马原备考通 —《马克思主义基本原理》机考备考系统",
+  "short_name": "布谷 · 马原",
+  "description": "布谷极简黑白建筑学习空间 · 三套题库 1813 题 · 知识点精背 + 30 分钟机考模拟 + 艾宾浩斯错题本",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,14 +9,14 @@
   "theme_color": "#FFFFFF",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icon.png",
-      "sizes": "512x512",
+      "src": "./favicon.png",
+      "sizes": "64x64",
       "type": "image/png",
       "purpose": "any"
     }

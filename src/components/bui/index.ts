@@ -1,7 +1,9 @@
 export { Badge, type BadgeProps } from './Badge';
 export {
+  BuugooBirdArt,
   BuugooBrandMark,
   BuugooLogo,
+  type BuugooBirdArtProps,
   type BuugooBrandMarkProps,
   type BuugooLogoProps,
 } from './BuugooLogo';

@@ -18,8 +18,8 @@ interface Particle {
   alpha: number;
 }
 
-const LIGHT_COLORS = ['#09090b', '#52525b', '#a1a1aa', '#15852a', '#10b981', '#f97316'];
-const DARK_COLORS = ['#fafafa', '#a1a1aa', '#52525b', '#3bb44b', '#34d399', '#fb923c'];
+const LIGHT_COLORS = ['#09090b', '#52525b', '#a1a1aa', '#5b7a4a', '#10b981', '#f97316'];
+const DARK_COLORS = ['#fafafa', '#a1a1aa', '#52525b', '#7fa36b', '#34d399', '#fb923c'];
 
 export const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ trigger }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

@@ -169,7 +169,7 @@ const DockButton: React.FC<DockButtonProps> = ({
             aria-hidden="true"
             className={cn(
               'absolute top-1.5 right-1.5 size-1.5 rounded-full',
-              active ? 'bg-[#2CD242] dark:bg-[#15852A]' : 'bg-[#15852A] dark:bg-[#3BB44B]',
+              active ? 'bg-[#7fa36b] dark:bg-[#5b7a4a]' : 'bg-[#5b7a4a] dark:bg-[#7fa36b]',
             )}
           />
         )}
@@ -587,7 +587,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
               >
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-[#15852A] dark:bg-[#3BB44B]"
+                  className="size-1.5 shrink-0 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
                 />
                 <span className="bui-mono">{formatMmSs(pomoSecondsLeft)}</span>
               </motion.button>
@@ -612,7 +612,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                       className={cn(
                         'size-1.5 rounded-full',
                         pomoRunning
-                          ? 'bg-[#15852A] dark:bg-[#3BB44B]'
+                          ? 'bg-[#5b7a4a] dark:bg-[#7fa36b]'
                           : 'bg-zinc-400 dark:bg-zinc-600',
                       )}
                     />
@@ -814,7 +814,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                       {copiedPad ? (
                         <Check
                           aria-hidden="true"
-                          className="size-3 text-[#15852A] dark:text-[#3BB44B]"
+                          className="size-3 text-[#5b7a4a] dark:text-[#7fa36b]"
                         />
                       ) : (
                         <Copy aria-hidden="true" className="size-3" />
@@ -889,9 +889,9 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
               )}
             >
               <BuugooLogo size={14} />
-              <span>学习雷达</span>
+              <span>布谷学习雷达</span>
               {sessionStats.answered > 0 && (
-                <span className="rounded-full bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#15852A] tabular-nums dark:bg-zinc-900 dark:text-[#3BB44B]">
+                <span className="rounded-full bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#5b7a4a] tabular-nums dark:bg-zinc-900 dark:text-[#7fa36b]">
                   {sessionAccuracy}%
                 </span>
               )}
@@ -915,7 +915,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                   <div className="flex items-center gap-1.5">
                     <BuugooLogo size={14} />
                     <span className="text-xs font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                      学习雷达
+                      布谷学习雷达
                     </span>
                   </div>
                   <button
@@ -939,7 +939,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                     {sessionStats.answered > 0 && (
                       <span
                         aria-hidden="true"
-                        className="size-1.5 rounded-full bg-[#2CD242] dark:bg-[#3BB44B]"
+                        className="size-1.5 rounded-full bg-[#5b7a4a] dark:bg-[#7fa36b]"
                       />
                     )}
                   </div>
@@ -962,7 +962,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                           className={cn(
                             'mt-0.5 text-sm font-semibold tabular-nums',
                             sessionAccuracy >= 80
-                              ? 'text-[#15852A] dark:text-[#3BB44B]'
+                              ? 'text-[#5b7a4a] dark:text-[#7fa36b]'
                               : 'text-zinc-950 dark:text-zinc-50',
                           )}
                         >
@@ -991,7 +991,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                       ) : (
                         <Sparkles
                           aria-hidden="true"
-                          className="size-3 text-[#15852A] dark:text-[#3BB44B]"
+                          className="size-3 text-[#5b7a4a] dark:text-[#7fa36b]"
                         />
                       )}
                       <span>{hasWeakSections ? '薄弱小节预警' : '核心小节速刷'}</span>
@@ -1071,7 +1071,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                             className={cn(
                               'size-1.5 shrink-0 rounded-full transition-colors duration-150',
                               isMastered
-                                ? 'bg-[#15852A] dark:bg-[#3BB44B]'
+                                ? 'bg-[#5b7a4a] dark:bg-[#7fa36b]'
                                 : isCurrent
                                   ? 'bg-zinc-900 dark:bg-zinc-100'
                                   : 'bg-zinc-300 dark:bg-zinc-700',
@@ -1104,7 +1104,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                     </div>
                     <div className="flex items-center justify-between px-1">
                       <span className="text-zinc-500 dark:text-zinc-400">单选题</span>
-                      <span className="font-medium tabular-nums text-[#15852A] dark:text-[#3BB44B]">
+                      <span className="font-medium tabular-nums text-[#5b7a4a] dark:text-[#7fa36b]">
                         ≤20秒 / 题
                       </span>
                     </div>
@@ -1176,7 +1176,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
 
                     <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-2 dark:border-zinc-800 dark:bg-zinc-900/50">
                       <div className="text-[10px] text-zinc-500 dark:text-zinc-400">已掌握</div>
-                      <div className="mt-0.5 text-sm font-semibold tabular-nums text-[#15852A] dark:text-[#3BB44B]">
+                      <div className="mt-0.5 text-sm font-semibold tabular-nums text-[#5b7a4a] dark:text-[#7fa36b]">
                         <RollingNumber value={masteredQuestionsCount} />
                       </div>
                     </div>
@@ -1221,7 +1221,7 @@ export const WidescreenRails: React.FC<WidescreenRailsProps> = ({
                     </div>
                     <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-900">
                       <div
-                        className="h-full rounded-full bg-[#15852A] transition-[width] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] dark:bg-[#3BB44B]"
+                        className="h-full rounded-full bg-[#5b7a4a] transition-[width] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] dark:bg-[#7fa36b]"
                         style={{ width: `${masteryPct}%` }}
                       />
                     </div>

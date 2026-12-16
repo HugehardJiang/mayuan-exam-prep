@@ -1,10 +1,10 @@
-const CACHE_NAME = 'mayuan-v2.0.2';
+const CACHE_NAME = 'mayuan-v2.0.3';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './logo.svg',
-  './icon.svg',
-  './icon.png',
+  './favicon.png',
+  './logo.png',
+  './icon-512.png',
   './manifest.webmanifest',
 ];
 
