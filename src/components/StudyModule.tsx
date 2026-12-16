@@ -1,4 +1,4 @@
-import { BookOpen, Menu, PenLine, Shuffle } from 'lucide-react';
+import { BookOpen, Menu, Minimize2, PenLine, Shuffle } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { FOCUS_RING } from '../lib/motion';
 import { cn } from '../lib/utils';
@@ -52,6 +52,8 @@ interface StudyModuleProps {
   highlightPointId: string | null;
   onHighlightPoint: (pointId: string | null) => void;
   onSprintActiveChange?: (active: boolean) => void;
+  zenMode?: boolean;
+  onExitZenMode?: () => void;
   onRecordAnswer: (
     questionId: string,
     isCorrect: boolean,
@@ -91,6 +93,8 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
   highlightPointId,
   onHighlightPoint,
   onSprintActiveChange,
+  zenMode = false,
+  onExitZenMode,
   onRecordAnswer,
   onToggleBookmark,
 }) => {
@@ -242,11 +246,13 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6">
-      <DailyMomentumBar
-        stats={dailyStats}
-        onCycleGoal={onCycleDailyGoal}
-        onQuickSprint={handleQuickSprint}
-      />
+      {!zenMode && (
+        <DailyMomentumBar
+          stats={dailyStats}
+          onCycleGoal={onCycleDailyGoal}
+          onQuickSprint={handleQuickSprint}
+        />
+      )}
 
       {sprintQuestions ? (
         <div className="mx-auto max-w-3xl">
@@ -272,21 +278,50 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
         </div>
       ) : (
         <>
+          {zenMode && (
+            <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-full border border-black/[0.1] bg-zinc-50/90 px-3.5 py-1.5 text-xs dark:border-white/[0.12] dark:bg-zinc-900/70">
+              <span className="flex min-w-0 items-center gap-2 text-zinc-600 dark:text-zinc-300">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-[#15852A] dark:bg-[#3BB44B]"
+                />
+                <span className="truncate font-medium">
+                  专注模式 · {currentInfo.chapter.title} · {currentInfo.section.title}
+                </span>
+              </span>
+              {onExitZenMode && (
+                <button
+                  type="button"
+                  onClick={onExitZenMode}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-white',
+                    FOCUS_RING,
+                  )}
+                >
+                  <Minimize2 aria-hidden="true" className="size-3" />
+                  <span>退出专注</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Mobile Drawer Trigger */}
-          <div className="flex items-center justify-between gap-3 lg:hidden">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setMobileTreeOpen(true)}
-              className="shrink-0 gap-1.5"
-            >
-              <Menu aria-hidden="true" className="size-3.5" />
-              <span>目录</span>
-            </Button>
-            <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">
-              {currentInfo.chapter.title} · {currentInfo.section.title}
-            </span>
-          </div>
+          {!zenMode && (
+            <div className="flex items-center justify-between gap-3 lg:hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMobileTreeOpen(true)}
+                className="shrink-0 gap-1.5"
+              >
+                <Menu aria-hidden="true" className="size-3.5" />
+                <span>目录</span>
+              </Button>
+              <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                {currentInfo.chapter.title} · {currentInfo.section.title}
+              </span>
+            </div>
+          )}
 
           {/* Mobile BUI Drawer */}
           <SidebarDrawer
@@ -306,24 +341,32 @@ export const StudyModule: React.FC<StudyModuleProps> = ({
             onSelectSection={handleSelectSection}
           />
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)]">
+          <div
+            className={
+              zenMode
+                ? 'mx-auto max-w-3xl'
+                : 'grid grid-cols-1 gap-5 lg:grid-cols-[264px_minmax(0,1fr)]'
+            }
+          >
             {/* Desktop Sidebar */}
-            <div className="hidden lg:sticky lg:top-20 lg:block lg:h-[calc(100vh-6.5rem)]">
-              <SidebarTree
-                chapters={chapters}
-                banks={banks}
-                activeBank={activeBank}
-                onChangeBank={onChangeBank}
-                dedupeEnabled={dedupeEnabled}
-                onToggleDedupe={onToggleDedupe}
-                rawAllCount={rawAllCount}
-                dedupedAllCount={dedupedAllCount}
-                questionsBySection={questionsBySection}
-                records={records}
-                selectedSectionId={currentInfo.section.id}
-                onSelectSection={handleSelectSection}
-              />
-            </div>
+            {!zenMode && (
+              <div className="hidden lg:sticky lg:top-20 lg:block lg:h-[calc(100vh-6.5rem)]">
+                <SidebarTree
+                  chapters={chapters}
+                  banks={banks}
+                  activeBank={activeBank}
+                  onChangeBank={onChangeBank}
+                  dedupeEnabled={dedupeEnabled}
+                  onToggleDedupe={onToggleDedupe}
+                  rawAllCount={rawAllCount}
+                  dedupedAllCount={dedupedAllCount}
+                  questionsBySection={questionsBySection}
+                  records={records}
+                  selectedSectionId={currentInfo.section.id}
+                  onSelectSection={handleSelectSection}
+                />
+              </div>
+            )}
 
             {/* Main Focus Area: 1 Mode at a Time */}
             <div className="min-w-0 space-y-4">

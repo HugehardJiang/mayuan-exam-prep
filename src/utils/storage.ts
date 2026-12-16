@@ -22,7 +22,12 @@ export const STORAGE_KEYS = {
   AUTO_ADVANCE: 'mayuan_prep_v1_auto_advance',
   SECTION_CURSORS: 'mayuan_prep_v1_section_cursors',
   SIDE_ISLAND: 'mayuan_prep_v1_side_island',
+  ZEN_MODE: 'mayuan_prep_v1_zen_mode',
+  FONT_SCALE: 'mayuan_prep_v1_font_scale',
+  SCRATCHPAD: 'mayuan_prep_v1_scratchpad',
 } as const;
+
+export type FontScale = 'normal' | 'large' | 'xlarge';
 
 /**
  * Ebbinghaus interval ladder (ms) tuned for intensive final-exam sprint:
@@ -569,4 +574,44 @@ export function loadSideIslandOpen(): boolean {
 
 export function saveSideIslandOpen(open: boolean): void {
   safeSetString(STORAGE_KEYS.SIDE_ISLAND, open ? 'true' : 'false');
+}
+
+export function loadZenMode(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.ZEN_MODE) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveZenMode(enabled: boolean): void {
+  safeSetString(STORAGE_KEYS.ZEN_MODE, enabled ? 'true' : 'false');
+}
+
+export function loadFontScale(): FontScale {
+  try {
+    const val = localStorage.getItem(STORAGE_KEYS.FONT_SCALE);
+    if (val === 'normal' || val === 'large' || val === 'xlarge') {
+      return val;
+    }
+  } catch {
+    // ignore
+  }
+  return 'normal';
+}
+
+export function saveFontScale(scale: FontScale): void {
+  safeSetString(STORAGE_KEYS.FONT_SCALE, scale);
+}
+
+export function loadScratchpad(): string {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.SCRATCHPAD) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveScratchpad(text: string): void {
+  safeSetString(STORAGE_KEYS.SCRATCHPAD, text);
 }

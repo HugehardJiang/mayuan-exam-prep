@@ -552,7 +552,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
             )}
           </div>
 
-          <h3 className="text-base font-semibold leading-7 text-zinc-950 sm:text-[17px] sm:leading-8 dark:text-zinc-50">
+          <h3 className="bui-reading-stem text-base font-semibold leading-7 text-zinc-950 sm:text-[17px] sm:leading-8 dark:text-zinc-50">
             <span className="mr-1.5 tabular-nums text-zinc-400 dark:text-zinc-500">
               {currentIndex + 1}.
             </span>
@@ -641,7 +641,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
                     >
                       {badgeLabel}
                     </span>
-                    <span className="text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
+                    <span className="bui-reading-option text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
                       {opt.text}
                     </span>
                   </div>

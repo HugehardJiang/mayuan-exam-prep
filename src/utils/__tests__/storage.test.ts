@@ -5,10 +5,16 @@ import {
   buildBackupPayload,
   getLocalDateKey,
   isDueForEbbinghaus,
+  loadFontScale,
   loadRecords,
+  loadScratchpad,
+  loadZenMode,
   onStorageError,
   recordDailyActivity,
+  saveFontScale,
   saveRecords,
+  saveScratchpad,
+  saveZenMode,
   toggleBookmarkRecord,
   validateAndParseBackup,
   type DailyStats,
@@ -170,5 +176,21 @@ describe('storage domain logic', () => {
     unsubscribe();
 
     expect(errors).toEqual([{ key: 'mayuan_prep_v1_records', reason: 'quota' }]);
+  });
+
+  it('persists zen mode, font scale, and scratchpad text safely', () => {
+    expect(loadZenMode()).toBe(false);
+    saveZenMode(true);
+    expect(loadZenMode()).toBe(true);
+
+    expect(loadFontScale()).toBe('normal');
+    saveFontScale('large');
+    expect(loadFontScale()).toBe('large');
+    saveFontScale('xlarge');
+    expect(loadFontScale()).toBe('xlarge');
+
+    expect(loadScratchpad()).toBe('');
+    saveScratchpad('实践是检验真理的唯一标准');
+    expect(loadScratchpad()).toBe('实践是检验真理的唯一标准');
   });
 });

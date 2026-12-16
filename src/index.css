@@ -49,6 +49,39 @@
   border-color: var(--border-hairline);
 }
 
+/* Reading Font Scale (Left Widescreen Dock: normal -> large -> xlarge) */
+html[data-font-scale='large'] article p,
+html[data-font-scale='large'] .bui-reading-option {
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+
+html[data-font-scale='large'] article h3 {
+  font-size: 1rem;
+  line-height: 1.65rem;
+}
+
+html[data-font-scale='large'] .bui-reading-stem {
+  font-size: 1.125rem;
+  line-height: 1.95rem;
+}
+
+html[data-font-scale='xlarge'] article p,
+html[data-font-scale='xlarge'] .bui-reading-option {
+  font-size: 1.125rem;
+  line-height: 1.95rem;
+}
+
+html[data-font-scale='xlarge'] article h3 {
+  font-size: 1.125rem;
+  line-height: 1.85rem;
+}
+
+html[data-font-scale='xlarge'] .bui-reading-stem {
+  font-size: 1.25rem;
+  line-height: 2.15rem;
+}
+
 /* Transitional utility classes kept monochrome for modules pending Phase 2 migration */
 .font-serif-cn {
   font-family:

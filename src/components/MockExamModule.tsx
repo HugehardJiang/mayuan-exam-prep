@@ -345,7 +345,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
             </div>
 
             <div key={currentQ.id} className="animate-question-in">
-              <h3 className="text-[17px] leading-8 font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+              <h3 className="bui-reading-stem text-[17px] leading-8 font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                 <span className="mr-1.5 text-zinc-400 tabular-nums dark:text-zinc-500">
                   {currentIndex + 1}.
                 </span>
@@ -379,7 +379,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = ({
                       >
                         {opt.key}
                       </span>
-                      <span className="text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
+                      <span className="bui-reading-option text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
                         {opt.text}
                       </span>
                     </button>

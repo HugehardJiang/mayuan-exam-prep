@@ -18,6 +18,7 @@ import { buildQuickSprintQuestions, dedupeStudyQuestions } from './utils/questio
 import { playMilestoneSound, playSoftClick } from './utils/sound';
 import {
   type DailyStats,
+  type FontScale,
   STORAGE_KEYS,
   applyAnswerRecord,
   isDueForEbbinghaus,
@@ -28,12 +29,14 @@ import {
   loadDedupeEnabled,
   loadExamDate,
   loadExamHistory,
+  loadFontScale,
   loadLastSection,
   loadMasteredPoints,
   loadRecords,
   loadSectionCursors,
   loadSoundEnabled,
   loadTheme,
+  loadZenMode,
   onStorageError,
   recordDailyActivity,
   saveActiveBank,
@@ -43,16 +46,18 @@ import {
   saveDedupeEnabled,
   saveExamDate,
   saveExamHistory,
+  saveFontScale,
   saveLastSection,
   saveMasteredPoints,
   saveRecords,
   saveSectionCursors,
   saveSoundEnabled,
   saveTheme,
+  saveZenMode,
   toggleBookmarkRecord,
 } from './utils/storage';
 import { BackupModal } from './components/BackupModal';
-import { StatusPill } from './components/bui';
+import { BuugooLogo, StatusPill } from './components/bui';
 import { ConfettiBurst } from './components/ConfettiBurst';
 import { Header } from './components/Header';
 import { MockExamModule } from './components/MockExamModule';
@@ -61,11 +66,21 @@ import { ReviewModule } from './components/ReviewModule';
 import { SearchModal } from './components/SearchModal';
 import { SplashScreen } from './components/SplashScreen';
 import { StudyModule } from './components/StudyModule';
-import { type StudySubMode, WidescreenRails } from './components/WidescreenRails';
+import {
+  type SessionStats,
+  type StudySubMode,
+  WidescreenRails,
+} from './components/WidescreenRails';
 import { prefersReducedMotion } from './lib/motion';
 
 const questionBank = bundledQuestionsRaw as QuestionBank;
 const GOAL_CYCLE = [20, 30, 50, 80] as const;
+const FONT_SCALE_CYCLE: FontScale[] = ['normal', 'large', 'xlarge'];
+const FONT_SCALE_TEXT: Record<FontScale, string> = {
+  normal: '标准 (A)',
+  large: '偏大 (A+)',
+  xlarge: '大号 (A++)',
+};
 
 function getQueryParam(key: string): string | null {
   try {
@@ -153,6 +168,13 @@ export default function App() {
   } | null>(null);
   const [studyViewMode, setStudyViewMode] = useState<'notes' | 'practice'>('notes');
   const [studySprintActive, setStudySprintActive] = useState(false);
+  const [zenMode, setZenMode] = useState<boolean>(() => loadZenMode());
+  const [fontScale, setFontScale] = useState<FontScale>(() => loadFontScale());
+  const [sessionStats, setSessionStats] = useState<SessionStats>({
+    answered: 0,
+    correct: 0,
+    streak: 0,
+  });
   const [highlightPointId, setHighlightPointId] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const [confettiTrigger, setConfettiTrigger] = useState(0);
@@ -169,10 +191,14 @@ export default function App() {
     }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#09090B' : '#FFFFFF');
+      meta.setAttribute('content', theme === 'dark' ? '#000000' : '#FFFFFF');
     }
     saveTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.fontScale = fontScale;
+  }, [fontScale]);
 
   useEffect(() => {
     fetchExternalNotes().then((ext) => {
@@ -267,6 +293,12 @@ export default function App() {
           break;
         case STORAGE_KEYS.SECTION_CURSORS:
           setSectionCursors(loadSectionCursors());
+          break;
+        case STORAGE_KEYS.ZEN_MODE:
+          setZenMode(loadZenMode());
+          break;
+        case STORAGE_KEYS.FONT_SCALE:
+          setFontScale(loadFontScale());
           break;
       }
     };
@@ -389,6 +421,37 @@ export default function App() {
     });
   }, [dedupedAllQuestions]);
 
+  const handleToggleZenMode = useCallback(() => {
+    playSoftClick(soundEnabled);
+    setZenMode((prev) => {
+      const next = !prev;
+      saveZenMode(next);
+      notify(next ? '已进入极简专注模式' : '已退出极简专注模式');
+      return next;
+    });
+  }, [soundEnabled, notify]);
+
+  const handleCycleFontScale = useCallback(() => {
+    playSoftClick(soundEnabled);
+    setFontScale((prev) => {
+      const idx = FONT_SCALE_CYCLE.indexOf(prev);
+      const next = FONT_SCALE_CYCLE[(idx + 1) % FONT_SCALE_CYCLE.length];
+      saveFontScale(next);
+      notify(`阅读字号已切换为：${FONT_SCALE_TEXT[next]}`);
+      return next;
+    });
+  }, [soundEnabled, notify]);
+
+  const handleJumpToWeakSection = useCallback((sectionId: string) => {
+    setSearchDrill(null);
+    setStudySprintActive(false);
+    setActiveTab('study');
+    setSelectedSectionId(sectionId);
+    saveLastSection(sectionId);
+    setStudyViewMode('practice');
+    setHighlightPointId(null);
+  }, []);
+
   const handleToggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
       const next = !prev;
@@ -431,6 +494,12 @@ export default function App() {
       setDailyStats(daily.nextStats);
       saveDailyStats(daily.nextStats);
       setNowTs(Date.now());
+
+      setSessionStats((prev) => ({
+        answered: prev.answered + 1,
+        correct: prev.correct + (isCorrect ? 1 : 0),
+        streak: isCorrect ? prev.streak + 1 : 0,
+      }));
 
       if (daily.justReachedDailyGoal) {
         triggerCelebrate();
@@ -491,6 +560,20 @@ export default function App() {
     setDailyStats(dStats);
     saveDailyStats(dStats);
     setNowTs(Date.now());
+
+    setSessionStats((prev) => {
+      let { answered, correct, streak } = prev;
+      for (const item of examRecord.items) {
+        answered += 1;
+        if (item.isCorrect) {
+          correct += 1;
+          streak += 1;
+        } else {
+          streak = 0;
+        }
+      }
+      return { answered, correct, streak };
+    });
   }, []);
 
   const handleRestoreBackup = useCallback((payload: BackupPayload) => {
@@ -658,6 +741,8 @@ export default function App() {
                     highlightPointId={highlightPointId}
                     onHighlightPoint={handleHighlightPoint}
                     onSprintActiveChange={setStudySprintActive}
+                    zenMode={zenMode}
+                    onExitZenMode={handleToggleZenMode}
                     onRecordAnswer={handleRecordAnswer}
                     onToggleBookmark={handleToggleBookmark}
                   />
@@ -692,36 +777,38 @@ export default function App() {
                 )}
               </div>
             )}
+
+            <footer className="mx-auto mt-10 flex max-w-6xl items-center justify-center gap-2 border-t border-black/[0.06] px-4 pt-6 text-xs text-zinc-400 sm:px-6 dark:border-white/[0.08] dark:text-zinc-500">
+              <BuugooLogo size={16} />
+              <span>Buugoo · 马原备考通 · 离线优先本地存储</span>
+            </footer>
           </main>
 
           <WidescreenRails
             activeTab={activeTab}
             isSearchDrill={Boolean(searchDrill)}
             studySubMode={studySubMode}
-            theme={theme}
             soundEnabled={soundEnabled}
-            dailyStats={dailyStats}
+            zenMode={zenMode}
+            fontScale={fontScale}
+            sessionStats={sessionStats}
+            chapters={questionBank.chapters}
+            questions={dedupedAllQuestions}
+            records={records}
             masteredQuestionsCount={masteredQuestionsCount}
             totalQuestionsCount={dedupedAllQuestions.length}
             wrongBookCount={wrongBookCount}
             dueReviewCount={dueReviewCount}
             redListCount={redListCount}
             bookmarkCount={bookmarkCount}
-            daysLeft={daysLeft}
-            examDate={examDate}
             currentNote={mergedNotes[selectedSectionId]}
             masteredPoints={masteredPoints}
-            onOpenSearchModal={() => setSearchModalOpen(true)}
+            onToggleZenMode={handleToggleZenMode}
+            onCycleFontScale={handleCycleFontScale}
             onQuickSprint={handleGlobalQuickSprint}
-            onSelectTab={(tab) => {
-              setSearchDrill(null);
-              setStudySprintActive(false);
-              setActiveTab(tab);
-            }}
-            onToggleSound={handleToggleSound}
-            onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-            onOpenBackupModal={() => setBackupModalOpen(true)}
+            onJumpToWeakSection={handleJumpToWeakSection}
             onSelectNotePoint={handleSelectNotePoint}
+            onNotify={notify}
           />
         </div>
 

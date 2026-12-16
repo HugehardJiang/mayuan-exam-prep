@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EASE_OUT, enterStyle, prefersReducedMotion } from '../lib/motion';
-import { StatusPill } from './bui';
+import { BuugooLogo, StatusPill } from './bui';
 
 interface SplashScreenProps {
   daysLeft: number | null;
@@ -86,35 +86,45 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ daysLeft, streakDays
           />
 
           <div className="relative z-10 flex max-w-md flex-col items-center text-center">
-            {/* Monochrome Architectural Mark */}
+            {/* Buugoo Brand Mark */}
             <div
               style={enterStyle(0)}
-              className="bui-enter mb-6 flex size-16 flex-col items-center justify-center rounded-2xl border border-black/[0.12] bg-zinc-950 text-base font-bold leading-tight tracking-widest text-white shadow-xs dark:border-white/[0.15] dark:bg-zinc-50 dark:text-zinc-950"
+              className="bui-enter mb-5 flex size-20 items-center justify-center rounded-2xl border border-black/[0.1] bg-zinc-50/80 shadow-xs dark:border-white/[0.12] dark:bg-zinc-900/70"
             >
-              <span>马</span>
-              <span>原</span>
+              <BuugooLogo size={56} />
+            </div>
+
+            <div
+              style={enterStyle(1)}
+              className="bui-enter mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.1] bg-zinc-50 px-3 py-1 text-[11px] font-semibold tracking-[0.2em] text-[#15852A] uppercase dark:border-white/[0.12] dark:bg-zinc-900 dark:text-[#3BB44B]"
+            >
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-[#2CD242] dark:bg-[#3BB44B]"
+              />
+              <span>BUUGOO STUDY</span>
             </div>
 
             <h1
-              style={enterStyle(1)}
+              style={enterStyle(2)}
               className="bui-enter text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50"
             >
               马克思主义基本原理
             </h1>
 
             <p
-              style={enterStyle(2)}
+              style={enterStyle(3)}
               className="bui-enter bui-mono mt-2 text-xs tracking-[0.24em] text-zinc-500 uppercase dark:text-zinc-400"
             >
               期末机考 · 离线备考系统
             </p>
 
             <div
-              style={enterStyle(3)}
+              style={enterStyle(4)}
               className="bui-enter mt-5 h-px w-24 bg-zinc-200 dark:bg-zinc-800"
             />
 
-            <div style={enterStyle(4)} className="bui-enter mt-5">
+            <div style={enterStyle(5)} className="bui-enter mt-5">
               <StatusPill tone="neutral" dot>
                 {statusLine}
               </StatusPill>

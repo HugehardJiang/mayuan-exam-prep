@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { FOCUS_RING } from '../lib/motion';
 import { cn } from '../lib/utils';
 import type { ActiveTab, ThemeMode } from '../types';
-import { SmoothTabs, type SmoothTabItem, ThemeSwitch } from './bui';
+import { BuugooLogo, SmoothTabs, type SmoothTabItem, ThemeSwitch } from './bui';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -74,18 +74,20 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 border-b border-black/[0.13] bg-white/85 backdrop-blur-md dark:border-white/[0.14] dark:bg-zinc-950/85">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-        {/* Left: Monochrome Architectural Brand + Wordmark + Exam Countdown Pill */}
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div
-            aria-hidden="true"
-            className="flex size-8 shrink-0 flex-col items-center justify-center rounded-lg border border-black/[0.12] bg-zinc-950 text-[10px] font-bold leading-[1.08] text-white select-none dark:border-white/[0.15] dark:bg-zinc-50 dark:text-zinc-950"
-          >
-            <span>马</span>
-            <span>原</span>
+        {/* Left: Buugoo Brand Lockup + Exam Countdown Pill */}
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <BuugooLogo size={26} />
+            <span className="shrink-0 text-[15px] font-bold tracking-tight text-zinc-950 dark:text-white">
+              Buugoo
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-zinc-300 dark:text-zinc-700">
+              |
+            </span>
+            <span className="truncate text-sm font-medium text-zinc-600 dark:text-zinc-400">
+              马原备考通
+            </span>
           </div>
-          <span className="truncate text-[15px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-            马原备考通
-          </span>
 
           {editingDate ? (
             <input
