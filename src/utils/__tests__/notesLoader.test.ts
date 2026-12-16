@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import bundledNotesRaw from '../../data/knowledge_notes.json';
+import type { KnowledgeNotesFile } from '../../types';
 import {
   normalizeClozeSyntax,
   parseClozeSegments,
   parseMarkdownToSectionNote,
+  shouldAcceptExternalNotes,
 } from '../notesLoader';
+
+const bundled = bundledNotesRaw as KnowledgeNotesFile;
 
 describe('notesLoader', () => {
   it('normalizes ==keyword== syntax to {{keyword}}', () => {
@@ -45,5 +50,34 @@ describe('notesLoader', () => {
     expect(note.points[0].heading).toBe('实践决定认识');
     expect(note.points[1].content).toContain('{{绝对性}}');
     expect(note.mnemonics).toEqual(['来源动力标准目的']);
+  });
+
+  it('rejects stale or incomplete external notes and accepts same/newer versions', () => {
+    const clonedSections = structuredClone(bundled.sections);
+    clonedSections['ch0-s1'].overview = '已热更新的导语';
+
+    // Identical content -> false (skip redundant re-render)
+    expect(shouldAcceptExternalNotes(bundled, bundled)).toBe(false);
+
+    // Older version (e.g. 1.0 or missing) -> false (prevent stale proxy downgrade)
+    expect(
+      shouldAcceptExternalNotes({ meta: { version: '1.0' }, sections: clonedSections }, bundled),
+    ).toBe(false);
+    expect(shouldAcceptExternalNotes({ sections: clonedSections }, bundled)).toBe(false);
+
+    // Incomplete sections -> false
+    const partial = structuredClone(clonedSections);
+    delete partial['ch0-s1'];
+    expect(
+      shouldAcceptExternalNotes({ meta: { version: '2.0' }, sections: partial }, bundled),
+    ).toBe(false);
+
+    // Same or newer version with updated content -> true
+    expect(
+      shouldAcceptExternalNotes({ meta: { version: '2.0' }, sections: clonedSections }, bundled),
+    ).toBe(true);
+    expect(
+      shouldAcceptExternalNotes({ meta: { version: '2.1' }, sections: clonedSections }, bundled),
+    ).toBe(true);
   });
 });

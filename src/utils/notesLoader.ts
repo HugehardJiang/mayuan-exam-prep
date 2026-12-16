@@ -15,10 +15,51 @@ function getBundledNotesDigest(): string {
   return bundledNotesDigest;
 }
 
+function compareVersions(a: string | undefined, b: string | undefined): number {
+  const partsA = (a ?? '0').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const partsB = (b ?? '0').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const len = Math.max(partsA.length, partsB.length);
+  for (let i = 0; i < len; i += 1) {
+    const numA = partsA[i] ?? 0;
+    const numB = partsB[i] ?? 0;
+    if (numA !== numB) return numA > numB ? 1 : -1;
+  }
+  return 0;
+}
+
+/**
+ * Guard against stale cached external notes overwriting newer bundled notes:
+ * requires non-empty valid sections matching all bundled sectionIds, version >= bundled,
+ * and non-identical content.
+ */
+export function shouldAcceptExternalNotes(
+  external: KnowledgeNotesFile | null | undefined,
+  bundled: KnowledgeNotesFile,
+): boolean {
+  if (!external || !external.sections || typeof external.sections !== 'object') {
+    return false;
+  }
+
+  const bundledSections = bundled.sections ?? {};
+  const bundledIds = Object.keys(bundledSections);
+  for (const sid of bundledIds) {
+    const extSec = external.sections[sid];
+    if (!extSec || !Array.isArray(extSec.points) || extSec.points.length === 0) {
+      return false;
+    }
+  }
+
+  if (compareVersions(external.meta?.version, bundled.meta?.version) < 0) {
+    return false;
+  }
+
+  return JSON.stringify(external.sections) !== getBundledNotesDigest();
+}
+
 /**
  * When served over http(s), also try loading ./data/knowledge_notes.json so
  * users who edit public/data/knowledge_notes.json externally get live updates.
- * Uses `no-cache` (ETag/304) and skips redundant state updates when identical to bundled notes.
+ * Uses `no-cache` (ETag/304) and skips older/incomplete/identical responses.
  */
 export async function fetchExternalNotes(): Promise<Record<string, SectionNote> | null> {
   if (typeof window === 'undefined') return null;
@@ -28,10 +69,7 @@ export async function fetchExternalNotes(): Promise<Record<string, SectionNote> 
     const res = await fetch('./data/knowledge_notes.json', { cache: 'no-cache' });
     if (!res.ok) return null;
     const json = (await res.json()) as KnowledgeNotesFile;
-    if (json && json.sections && typeof json.sections === 'object') {
-      if (JSON.stringify(json.sections) === getBundledNotesDigest()) {
-        return null;
-      }
+    if (shouldAcceptExternalNotes(json, bundledNotesRaw as KnowledgeNotesFile)) {
       return json.sections;
     }
   } catch {

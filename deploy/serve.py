@@ -110,6 +110,8 @@ def cache_control_for(url_path: str) -> str:
     name = posixpath.basename(url_path)
     if name in NO_CACHE_FILENAMES:
         return "no-cache"
+    if url_path.startswith("/data/"):
+        return "no-cache"
     if url_path.startswith("/assets/"):
         return "public, max-age=31536000, immutable"
     return "public, max-age=86400"
