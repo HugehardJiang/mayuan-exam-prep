@@ -30,7 +30,7 @@ export const DailyMomentumBar: React.FC<DailyMomentumBarProps> = React.memo(
     }
 
     return (
-      <Card radius="2xl" surface="default" className="bui-enter px-4 py-3.5 sm:px-5">
+      <Card radius="2xl" surface="default" className="bui-enter px-3.5 py-3 sm:px-5 sm:py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"

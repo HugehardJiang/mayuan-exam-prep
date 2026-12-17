@@ -36,7 +36,7 @@ export const MockLobby: React.FC<MockLobbyProps> = ({
   }));
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-2xl space-y-5 px-3 py-6 sm:px-6 sm:py-10">
       <Card radius="3xl" className="bui-enter p-6 text-center sm:p-8" style={enterStyle(0)}>
         <div className="flex justify-center">
           <StatusPill tone="neutral" dot>

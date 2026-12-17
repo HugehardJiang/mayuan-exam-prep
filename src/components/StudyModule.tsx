@@ -320,7 +320,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     const activeViewMode = sectionQuestions.length === 0 ? 'notes' : viewMode;
 
     return (
-      <div className="mx-auto max-w-[1380px] space-y-4 px-4 py-5 sm:px-6">
+      <div className="mx-auto max-w-[1380px] space-y-4 px-2.5 py-4 sm:px-6 sm:py-5">
         {!zenMode && (
           <DailyMomentumBar
             stats={dailyStats}

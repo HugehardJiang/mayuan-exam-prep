@@ -215,10 +215,10 @@ export const NotesCard: React.FC<NotesCardProps> = React.memo(
 
         <div className="border-t border-zinc-200 dark:border-zinc-800" />
 
-        <CardContent className="space-y-4 pt-5 sm:pt-6">
+        <CardContent className="space-y-3 pt-4 sm:space-y-4 sm:pt-6">
           {/* Cloze Quick Controls */}
           {clozeMode && note && note.points.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs sm:px-3.5 dark:border-zinc-800 dark:bg-zinc-900/60">
               <span className="text-zinc-600 dark:text-zinc-400">
                 点击遮罩粒子揭晓关键词（已展开{' '}
                 <span className="font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
@@ -250,7 +250,7 @@ export const NotesCard: React.FC<NotesCardProps> = React.memo(
                     key={pt.id}
                     id={`note-point-${pt.id}`}
                     className={cn(
-                      'rounded-xl border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300',
+                      'rounded-xl border px-3 py-3 transition-[background-color,border-color,box-shadow] duration-300 sm:px-4 sm:py-3.5',
                       isMastered
                         ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20'
                         : 'border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-900/40',

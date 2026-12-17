@@ -102,7 +102,7 @@ export function Dialog({
                   {showCloseButton && (
                     <button
                       type="button"
-                      onClick={closeOnBackdropClick ? onClose : undefined}
+                      onClick={onClose}
                       aria-label="关闭弹窗"
                       className="flex size-8 items-center justify-center rounded-full text-zinc-500 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
                     >

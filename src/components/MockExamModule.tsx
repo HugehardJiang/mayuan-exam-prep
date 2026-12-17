@@ -357,7 +357,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
       const timerTone = isUrgent ? 'danger' : isWarn ? 'warning' : 'neutral';
 
       return (
-        <div className="mx-auto max-w-6xl px-4 py-5 pb-24 sm:px-6 sm:pb-5">
+        <div className="mx-auto max-w-6xl px-2.5 py-4 pb-24 sm:px-6 sm:py-5 sm:pb-5">
           {/* Exam Top Status Bar */}
           <Card
             radius="2xl"
@@ -413,7 +413,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
               radius="2xl"
               onTouchStart={onExamTouchStart}
               onTouchEnd={onExamTouchEnd}
-              className="bui-enter p-4 sm:p-8"
+              className="bui-enter p-3.5 sm:p-8"
               style={enterStyle(1)}
             >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -462,7 +462,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
                         onClick={() => selectOption(opt.key)}
                         aria-pressed={selected}
                         className={cn(
-                          'flex min-h-[48px] w-full items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.99] sm:px-4',
+                          'flex min-h-[48px] w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.99] sm:px-4 sm:py-3',
                           FOCUS_RING,
                           selected
                             ? 'border-zinc-900 bg-zinc-900/[0.04] dark:border-zinc-100 dark:bg-zinc-100/[0.08]'

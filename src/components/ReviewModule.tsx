@@ -205,7 +205,7 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
     ];
 
     return (
-      <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6">
+      <div className="mx-auto max-w-5xl space-y-5 px-2.5 py-4 sm:px-6 sm:py-5">
         <div className="space-y-5">
           <div className="min-w-0 space-y-5">
             {/* Sub-navigation SmoothTabs */}
@@ -228,7 +228,7 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
               <div className="space-y-4">
                 {/* Weakness Diagnosis & Red-List Card */}
                 {(weakSections.length > 0 || redListQuestions.length > 0) && (
-                  <Card radius="2xl" className="bui-enter p-5" style={enterStyle(1)}>
+                  <Card radius="2xl" className="bui-enter p-3.5 sm:p-5" style={enterStyle(1)}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">

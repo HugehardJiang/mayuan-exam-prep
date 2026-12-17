@@ -11,6 +11,7 @@ interface SplashScreenProps {
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ daysLeft, streakDays, onFinish }) => {
   const [visible, setVisible] = useState(true);
+  const dismissedRef = useRef(false);
   const finishedRef = useRef(false);
   const autoTimerRef = useRef<number | null>(null);
   const exitTimerRef = useRef<number | null>(null);
@@ -29,14 +30,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ daysLeft, streakDays
   }, [onFinish]);
 
   const dismiss = useCallback(() => {
-    if (finishedRef.current || !visible) return;
+    if (finishedRef.current || dismissedRef.current) return;
+    dismissedRef.current = true;
     if (autoTimerRef.current !== null) {
       window.clearTimeout(autoTimerRef.current);
       autoTimerRef.current = null;
     }
     setVisible(false);
     exitTimerRef.current = window.setTimeout(complete, reduced ? 160 : 280);
-  }, [visible, complete, reduced]);
+  }, [complete, reduced]);
 
   useEffect(() => {
     autoTimerRef.current = window.setTimeout(dismiss, reduced ? 450 : 1650);
@@ -50,9 +52,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ daysLeft, streakDays
     return () => {
       window.removeEventListener('keydown', onKey);
       if (autoTimerRef.current !== null) window.clearTimeout(autoTimerRef.current);
-      if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
     };
   }, [dismiss, reduced]);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
+    };
+  }, []);
 
   const statusParts: string[] = [];
   if (daysLeft !== null && daysLeft > 0) {

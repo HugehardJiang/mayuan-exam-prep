@@ -837,6 +837,7 @@ export default function App() {
     setOnboardingOpen(false);
   }, []);
   const handleRestartOnboarding = useCallback(() => {
+    setShowSplash(false);
     setBackupModalOpen(false);
     setOnboardingOpen(true);
   }, []);
@@ -976,7 +977,7 @@ export default function App() {
 
           <main className="pb-12">
             {searchDrill ? (
-              <div className="animate-page-in mx-auto max-w-3xl px-4 py-6 sm:px-6">
+              <div className="animate-page-in mx-auto max-w-3xl px-2.5 py-4 sm:px-6 sm:py-6">
                 <PracticeView
                   title={searchDrill.title}
                   questions={searchDrill.questions}
