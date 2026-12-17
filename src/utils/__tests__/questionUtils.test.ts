@@ -3,6 +3,7 @@ import bundledNotesRaw from '../../data/knowledge_notes.json';
 import bundledBankRaw from '../../data/questions.json';
 import type { KnowledgeNotesFile, Question, QuestionBank, QuestionRecord } from '../../types';
 import {
+  buildSectionPracticeBatch,
   computeWeakSections,
   dedupeStudyQuestions,
   findRelevantNotePoints,
@@ -124,5 +125,42 @@ describe('findRelevantNotePoints', () => {
     };
     const matched = getMatchedNotePoints(sampleQ, customSecNote);
     expect(matched[0].id).toBe('custom-2');
+  });
+
+  it('builds section practice batches across filter modes and preserves shuffled snapshot ids', () => {
+    const sample = bank.questions.filter((q) => q.sectionId === 'ch1-s1').slice(0, 6);
+    expect(sample.length).toBe(6);
+
+    const records: Record<string, QuestionRecord> = {
+      [sample[0].id]: makeRecord(sample[0].id, {
+        inWrongBook: false,
+        lastResult: 'correct',
+      }),
+      [sample[1].id]: makeRecord(sample[1].id, {
+        correctCount: 0,
+        wrongCount: 1,
+        consecutiveCorrect: 0,
+        inWrongBook: true,
+        lastResult: 'wrong',
+      }),
+    };
+
+    expect(buildSectionPracticeBatch(sample, 'all', false, records).map((q) => q.id)).toEqual(
+      sample.map((q) => q.id),
+    );
+    expect(
+      buildSectionPracticeBatch(sample, 'unanswered', false, records).map((q) => q.id),
+    ).toEqual(sample.slice(2).map((q) => q.id));
+    expect(buildSectionPracticeBatch(sample, 'wrong', false, records).map((q) => q.id)).toEqual([
+      sample[1].id,
+    ]);
+
+    const shuffled = buildSectionPracticeBatch(sample, 'all', true, records, () => 0.25);
+    expect(shuffled).toHaveLength(sample.length);
+    expect(new Set(shuffled.map((q) => q.id))).toEqual(new Set(sample.map((q) => q.id)));
+
+    // Mutating records afterwards must not alter the snapshotted batch
+    records[sample[2].id] = makeRecord(sample[2].id);
+    expect(shuffled.map((q) => q.id)).toContain(sample[2].id);
   });
 });

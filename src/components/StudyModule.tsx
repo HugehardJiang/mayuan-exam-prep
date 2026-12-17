@@ -13,8 +13,11 @@ import type {
   SectionNote,
   TelemetryAnswerMeta,
 } from '../types';
-import { shuffleArray } from '../utils/examGenerator';
-import { buildQuickSprintQuestions } from '../utils/questionUtils';
+import {
+  type SectionPracticeFilterMode,
+  buildQuickSprintQuestions,
+  buildSectionPracticeBatch,
+} from '../utils/questionUtils';
 import { type DailyStats } from '../utils/storage';
 import { DailyMomentumBar } from './DailyMomentumBar';
 import { NotesCard } from './NotesCard';
@@ -22,7 +25,56 @@ import { PracticeView } from './PracticeView';
 import { SidebarDrawer, SidebarTree } from './SidebarTree';
 import { Button, SmoothTabs, type SmoothTabItem } from './bui';
 
-export type PracticeFilterMode = 'all' | 'unanswered' | 'judge' | 'single' | 'multiple' | 'wrong';
+export type PracticeFilterMode = SectionPracticeFilterMode;
+
+interface PracticeBatchSnapshot {
+  sourceQuestions: readonly Question[];
+  filterMode: PracticeFilterMode;
+  shuffleOrder: boolean;
+  questions: Question[];
+  initialQuestionId?: string;
+}
+
+function computeInitialQuestionId(
+  batch: readonly Question[],
+  filterMode: PracticeFilterMode,
+  shuffleOrder: boolean,
+  savedCursorId: string | undefined,
+  records: Record<string, QuestionRecord>,
+): string | undefined {
+  if (filterMode !== 'all' || shuffleOrder || batch.length === 0) return undefined;
+  if (savedCursorId) {
+    const match = batch.find((q) => q.id === savedCursorId);
+    if (match && (!records[match.id] || records[match.id].attempts === 0)) {
+      return match.id;
+    }
+  }
+  const firstUnattempted = batch.find((q) => !records[q.id] || records[q.id].attempts === 0);
+  return firstUnattempted?.id;
+}
+
+function createBatchSnapshot(
+  sourceQuestions: readonly Question[],
+  filterMode: PracticeFilterMode,
+  shuffleOrder: boolean,
+  savedCursorId: string | undefined,
+  records: Record<string, QuestionRecord>,
+): PracticeBatchSnapshot {
+  const batch = buildSectionPracticeBatch(sourceQuestions, filterMode, shuffleOrder, records);
+  return {
+    sourceQuestions,
+    filterMode,
+    shuffleOrder,
+    questions: batch,
+    initialQuestionId: computeInitialQuestionId(
+      batch,
+      filterMode,
+      shuffleOrder,
+      savedCursorId,
+      records,
+    ),
+  };
+}
 
 interface StudyModuleProps {
   chapters: ChapterMeta[];
@@ -143,6 +195,28 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
       [questionsBySection, currentInfo.section.id],
     );
 
+    const [practiceBatch, setPracticeBatch] = useState<PracticeBatchSnapshot>(() =>
+      createBatchSnapshot(
+        sectionQuestions,
+        'all',
+        false,
+        sectionCursors[currentInfo.section.id],
+        records,
+      ),
+    );
+
+    if (practiceBatch.sourceQuestions !== sectionQuestions) {
+      setPracticeBatch(
+        createBatchSnapshot(
+          sectionQuestions,
+          filterMode,
+          shuffleOrder,
+          sectionCursors[currentInfo.section.id],
+          records,
+        ),
+      );
+    }
+
     const counts = useMemo(() => {
       let unanswered = 0;
       let judge = 0;
@@ -160,44 +234,23 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
       return { unanswered, judge, single, multiple, wrong };
     }, [sectionQuestions, records]);
 
-    const practiceQuestions = useMemo(() => {
-      let list = sectionQuestions;
-      if (filterMode === 'unanswered') {
-        list = sectionQuestions.filter((q) => !records[q.id] || records[q.id].attempts === 0);
-      } else if (filterMode === 'judge') {
-        list = sectionQuestions.filter((q) => q.type === 'judge');
-      } else if (filterMode === 'single') {
-        list = sectionQuestions.filter((q) => q.type === 'single');
-      } else if (filterMode === 'multiple') {
-        list = sectionQuestions.filter((q) => q.type === 'multiple');
-      } else if (filterMode === 'wrong') {
-        list = sectionQuestions.filter((q) => records[q.id]?.inWrongBook);
-      }
-      return shuffleOrder ? shuffleArray(list) : list;
-    }, [sectionQuestions, filterMode, shuffleOrder, records]);
+    const practiceQuestions = practiceBatch.questions;
+    const initialQuestionId = practiceBatch.initialQuestionId;
 
-    // Resume cursor: only in ordered 'all' mode
-    const initialQuestionId = useMemo(() => {
-      if (filterMode !== 'all' || shuffleOrder || practiceQuestions.length === 0) return undefined;
-      const savedId = sectionCursors[currentInfo.section.id];
-      if (savedId) {
-        const match = practiceQuestions.find((q) => q.id === savedId);
-        if (match && (!records[match.id] || records[match.id].attempts === 0)) {
-          return match.id;
-        }
-      }
-      const firstUnattempted = practiceQuestions.find(
-        (q) => !records[q.id] || records[q.id].attempts === 0,
+    const refreshPracticeBatch = (
+      nextFilter: PracticeFilterMode = filterMode,
+      nextShuffle: boolean = shuffleOrder,
+    ) => {
+      setPracticeBatch(
+        createBatchSnapshot(
+          sectionQuestions,
+          nextFilter,
+          nextShuffle,
+          sectionCursors[currentInfo.section.id],
+          records,
+        ),
       );
-      return firstUnattempted?.id;
-    }, [
-      filterMode,
-      shuffleOrder,
-      practiceQuestions,
-      sectionCursors,
-      currentInfo.section.id,
-      records,
-    ]);
+    };
 
     const handleSelectSection = (secId: string) => {
       onSelectSection(secId);
@@ -207,6 +260,21 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
       onChangeViewMode('notes');
       setFilterMode('all');
       setMobileTreeOpen(false);
+      const nextSource = questionsBySection.get(secId) ?? [];
+      setPracticeBatch(
+        createBatchSnapshot(nextSource, 'all', shuffleOrder, sectionCursors[secId], records),
+      );
+    };
+
+    const handleChangeFilterMode = (nextMode: PracticeFilterMode) => {
+      setFilterMode(nextMode);
+      refreshPracticeBatch(nextMode, shuffleOrder);
+    };
+
+    const handleToggleShuffle = () => {
+      const nextShuffle = !shuffleOrder;
+      setShuffleOrder(nextShuffle);
+      refreshPracticeBatch(filterMode, nextShuffle);
     };
 
     const handleJumpToNote = (sectionId: string, pointId?: string) => {
@@ -385,8 +453,12 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     value={activeViewMode}
                     label="学习模式"
                     onChange={(id) => {
+                      const nextView = id as 'notes' | 'practice';
                       onHighlightPoint(null);
-                      onChangeViewMode(id as 'notes' | 'practice');
+                      if (nextView === 'practice' && activeViewMode !== 'practice') {
+                        refreshPracticeBatch(filterMode, shuffleOrder);
+                      }
+                      onChangeViewMode(nextView);
                     }}
                   />
 
@@ -399,7 +471,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                             key={chip.id}
                             type="button"
                             aria-pressed={active}
-                            onClick={() => setFilterMode(chip.id)}
+                            onClick={() => handleChangeFilterMode(chip.id)}
                             className={cn(
                               'rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors duration-150',
                               active
@@ -417,7 +489,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                         variant={shuffleOrder ? 'default' : 'outline'}
                         size="pill"
                         aria-pressed={shuffleOrder}
-                        onClick={() => setShuffleOrder((v) => !v)}
+                        onClick={handleToggleShuffle}
                         className="h-7 gap-1 px-2.5 text-xs"
                       >
                         <Shuffle aria-hidden="true" className="size-3" />
@@ -440,6 +512,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     onToggleMasteredPoint={onToggleMasteredPoint}
                     onStartPractice={() => {
                       setFilterMode('all');
+                      refreshPracticeBatch('all', shuffleOrder);
                       onHighlightPoint(null);
                       onChangeViewMode('practice');
                     }}

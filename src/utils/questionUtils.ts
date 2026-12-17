@@ -230,6 +230,33 @@ export function getMatchedNotePoints(
   return positive.length > 0 ? positive.map((s) => s.pt) : [scored[0].pt];
 }
 
+export type SectionPracticeFilterMode =
+  'all' | 'unanswered' | 'judge' | 'single' | 'multiple' | 'wrong';
+
+export function buildSectionPracticeBatch(
+  sectionQuestions: readonly Question[],
+  filterMode: SectionPracticeFilterMode,
+  shuffleOrder: boolean,
+  records: Record<string, QuestionRecord>,
+  rng: () => number = Math.random,
+): Question[] {
+  let list: Question[];
+  if (filterMode === 'unanswered') {
+    list = sectionQuestions.filter((q) => !records[q.id] || records[q.id].attempts === 0);
+  } else if (filterMode === 'judge') {
+    list = sectionQuestions.filter((q) => q.type === 'judge');
+  } else if (filterMode === 'single') {
+    list = sectionQuestions.filter((q) => q.type === 'single');
+  } else if (filterMode === 'multiple') {
+    list = sectionQuestions.filter((q) => q.type === 'multiple');
+  } else if (filterMode === 'wrong') {
+    list = sectionQuestions.filter((q) => records[q.id]?.inWrongBook);
+  } else {
+    list = [...sectionQuestions];
+  }
+  return shuffleOrder ? shuffleArray(list, rng) : list;
+}
+
 /**
  * Pick up to `limit` questions for a 3-minute smart sprint, prioritizing
  * Ebbinghaus-due items, wrong-book items, unattempted 1jikao items, and other unattempted items.
