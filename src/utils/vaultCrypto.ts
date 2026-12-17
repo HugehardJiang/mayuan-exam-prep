@@ -335,28 +335,56 @@ function aes256CtrCryptPure(key: Uint8Array, iv: Uint8Array, data: Uint8Array): 
 // Gzip Streams
 // ---------------------------------------------------------------------------
 
+async function runTransformStream(
+  stream: TransformStream<BufferSource, Uint8Array>,
+  input: Uint8Array,
+): Promise<Uint8Array> {
+  const copy = new Uint8Array(input.byteLength);
+  copy.set(input);
+  const writer = stream.writable.getWriter();
+  const reader = stream.readable.getReader();
+
+  const readAll = async (): Promise<Uint8Array> => {
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        const bytes = new Uint8Array(value);
+        chunks.push(bytes);
+        total += bytes.byteLength;
+      }
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const part of chunks) {
+      merged.set(part, offset);
+      offset += part.byteLength;
+    }
+    return merged;
+  };
+
+  const [, output] = await Promise.all([writer.write(copy).then(() => writer.close()), readAll()]);
+  return output;
+}
+
 async function gunzipBytes(compressed: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream !== 'undefined') {
-    const ds = new DecompressionStream('gzip');
-    const writer = ds.writable.getWriter();
-    const [, buf] = await Promise.all([
-      writer.write(toArrayBuffer(compressed)).then(() => writer.close()),
-      new Response(ds.readable).arrayBuffer(),
-    ]);
-    return new Uint8Array(buf);
+    return runTransformStream(
+      new DecompressionStream('gzip') as unknown as TransformStream<BufferSource, Uint8Array>,
+      compressed,
+    );
   }
   throw new Error('当前浏览器不支持 Gzip 解压');
 }
 
 async function gzipBytes(raw: Uint8Array): Promise<Uint8Array> {
   if (typeof CompressionStream !== 'undefined') {
-    const cs = new CompressionStream('gzip');
-    const writer = cs.writable.getWriter();
-    const [, buf] = await Promise.all([
-      writer.write(toArrayBuffer(raw)).then(() => writer.close()),
-      new Response(cs.readable).arrayBuffer(),
-    ]);
-    return new Uint8Array(buf);
+    return runTransformStream(
+      new CompressionStream('gzip') as unknown as TransformStream<BufferSource, Uint8Array>,
+      raw,
+    );
   }
   throw new Error('当前运行环境不支持 Gzip 压缩');
 }
