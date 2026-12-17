@@ -1,5 +1,7 @@
-import { ArrowLeft, ArrowRight, Clock, Flag, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock, Flag, Grid2X2, Send } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useSwipeNavigation } from '../hooks/useSwipeNavigation';
 import { FOCUS_RING, enterStyle } from '../lib/motion';
 import { cn } from '../lib/utils';
 import type {
@@ -24,6 +26,7 @@ import {
   Button,
   Card,
   Dialog,
+  Drawer,
   HoldButton,
   InlineAlert,
   RollingNumber,
@@ -66,6 +69,8 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
     const [remainingSec, setRemainingSec] = useState(MOCK_DURATION_SECONDS);
     const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
     const closeConfirmSubmit = useCallback(() => setConfirmSubmitOpen(false), []);
+    const [sheetDrawerOpen, setSheetDrawerOpen] = useState(false);
+    const closeSheetDrawer = useCallback(() => setSheetDrawerOpen(false), []);
     const [activeReport, setActiveReport] = useState<MockExamRecord | null>(null);
     const [reportQuestions, setReportQuestions] = useState<Question[]>([]);
 
@@ -322,6 +327,13 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
       setPhase('report');
     };
 
+    const { onTouchStart: onExamTouchStart, onTouchEnd: onExamTouchEnd } = useSwipeNavigation({
+      canGoPrev: phase === 'running' && currentIndex > 0,
+      canGoNext: phase === 'running' && currentIndex < examQuestions.length - 1,
+      onPrev: () => setCurrentIndex((i) => Math.max(0, i - 1)),
+      onNext: () => setCurrentIndex((i) => Math.min(examQuestions.length - 1, i + 1)),
+    });
+
     if (phase === 'lobby') {
       return (
         <MockLobby
@@ -345,20 +357,20 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
       const timerTone = isUrgent ? 'danger' : isWarn ? 'warning' : 'neutral';
 
       return (
-        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+        <div className="mx-auto max-w-6xl px-4 py-5 pb-24 sm:px-6 sm:pb-5">
           {/* Exam Top Status Bar */}
           <Card
             radius="2xl"
-            className="bui-enter mb-4 flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+            className="bui-enter mb-4 flex items-center justify-between gap-2 px-3.5 py-3 sm:gap-3 sm:px-5"
             style={enterStyle(0)}
           >
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <StatusPill
                 tone={timerTone}
                 dot={isUrgent || isWarn}
                 pulse={isUrgent}
                 icon={<Clock aria-hidden="true" className="size-3.5" />}
-                className="px-3 py-1 text-sm font-semibold"
+                className="px-2.5 py-1 text-xs font-semibold sm:px-3 sm:text-sm"
               >
                 <RollingNumber value={formatCountdown(remainingSec)} />
               </StatusPill>
@@ -378,15 +390,32 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
               )}
             </div>
 
-            <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
-              <Send aria-hidden="true" className="size-3.5" />
-              <span>交卷</span>
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSheetDrawerOpen(true)}
+                className="hidden gap-1 sm:inline-flex lg:hidden"
+              >
+                <Grid2X2 aria-hidden="true" className="size-3.5" />
+                <span>答题卡</span>
+              </Button>
+              <Button size="sm" onClick={() => setConfirmSubmitOpen(true)}>
+                <Send aria-hidden="true" className="size-3.5" />
+                <span>交卷</span>
+              </Button>
+            </div>
           </Card>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_270px]">
             {/* Active Question Card */}
-            <Card radius="2xl" className="bui-enter p-6 sm:p-8" style={enterStyle(1)}>
+            <Card
+              radius="2xl"
+              onTouchStart={onExamTouchStart}
+              onTouchEnd={onExamTouchEnd}
+              className="bui-enter p-4 sm:p-8"
+              style={enterStyle(1)}
+            >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Badge variant="subtle" size="md">
@@ -433,7 +462,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
                         onClick={() => selectOption(opt.key)}
                         aria-pressed={selected}
                         className={cn(
-                          'flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors duration-150 ease-out',
+                          'flex min-h-[48px] w-full items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.99] sm:px-4',
                           FOCUS_RING,
                           selected
                             ? 'border-zinc-900 bg-zinc-900/[0.04] dark:border-zinc-100 dark:bg-zinc-100/[0.08]'
@@ -459,7 +488,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+              <div className="mt-6 hidden flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-5 sm:flex dark:border-zinc-800">
                 <Button
                   variant="outline"
                   size="sm"
@@ -488,14 +517,90 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
               </div>
             </Card>
 
-            <MockAnswerSheet
-              examQuestions={examQuestions}
-              answers={answers}
-              flagged={flagged}
-              currentIndex={currentIndex}
-              onJump={setCurrentIndex}
-            />
+            <div className="hidden lg:block">
+              <MockAnswerSheet
+                examQuestions={examQuestions}
+                answers={answers}
+                flagged={flagged}
+                currentIndex={currentIndex}
+                onJump={setCurrentIndex}
+              />
+            </div>
           </div>
+
+          {/* Mobile/Tablet Answer Sheet Drawer */}
+          <Drawer
+            open={sheetDrawerOpen}
+            onClose={closeSheetDrawer}
+            side="bottom"
+            title="模考答题卡"
+            description={`已答 ${answeredCount} / ${examQuestions.length} 题 · 点击题号快速跳转`}
+          >
+            <div className="p-4">
+              <MockAnswerSheet
+                examQuestions={examQuestions}
+                answers={answers}
+                flagged={flagged}
+                currentIndex={currentIndex}
+                onJump={(idx) => {
+                  setCurrentIndex(idx);
+                  closeSheetDrawer();
+                }}
+              />
+            </div>
+          </Drawer>
+
+          {/* Mobile Sticky Exam Bottom Bar */}
+          {typeof document !== 'undefined' &&
+            createPortal(
+              <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-zinc-200 bg-white/95 px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-md sm:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
+                <Button
+                  variant="outline"
+                  size="default"
+                  disabled={currentIndex === 0}
+                  onClick={() => setCurrentIndex((i) => i - 1)}
+                  className="min-h-[42px] flex-1 gap-1 text-xs"
+                >
+                  <ArrowLeft aria-hidden="true" className="size-3.5" />
+                  <span>上一题</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="default"
+                  onClick={() => setSheetDrawerOpen(true)}
+                  className="min-h-[42px] gap-1.5 px-3 text-xs tabular-nums"
+                >
+                  <Grid2X2 aria-hidden="true" className="size-3.5" />
+                  <span>
+                    {answeredCount}/{examQuestions.length}
+                  </span>
+                </Button>
+
+                {currentIndex < examQuestions.length - 1 ? (
+                  <Button
+                    variant="default"
+                    size="default"
+                    onClick={() => setCurrentIndex((i) => i + 1)}
+                    className="min-h-[42px] flex-1 gap-1 text-xs font-semibold"
+                  >
+                    <span>下一题</span>
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </Button>
+                ) : (
+                  <Button
+                    variant="default"
+                    size="default"
+                    onClick={() => setConfirmSubmitOpen(true)}
+                    className="min-h-[42px] flex-1 gap-1 text-xs font-semibold"
+                  >
+                    <span>交卷</span>
+                    <Send aria-hidden="true" className="size-3.5" />
+                  </Button>
+                )}
+              </div>,
+              document.body,
+            )}
 
           {/* Confirm Submit Dialog with HoldButton for early submission */}
           <Dialog

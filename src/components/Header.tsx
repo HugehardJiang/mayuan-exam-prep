@@ -116,7 +116,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
 
     return (
       <header className="sticky top-0 z-30 border-b border-black/[0.13] bg-white/85 backdrop-blur-md dark:border-white/[0.14] dark:bg-zinc-950/85">
-        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-2 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center">
+        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center">
           {/* Left: Logo + App Title + Exam Countdown Pill */}
           <div className="flex min-w-0 items-center gap-2 lg:justify-self-start">
             <div className="flex min-w-0 items-center gap-2">
@@ -169,14 +169,14 @@ export const Header: React.FC<HeaderProps> = React.memo(
           </nav>
 
           {/* Right: ⌘K Search + Narrow Tools + Radar + Backup + Sound + ThemeSwitch */}
-          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 lg:justify-self-end">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5 lg:justify-self-end">
             <button
               type="button"
               onClick={onOpenSearchModal}
               aria-label="全局搜题"
               title="全局搜题 (⌘K / Ctrl+K)"
               className={cn(
-                'inline-flex h-8 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-600 transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                'inline-flex size-8 items-center justify-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-0 text-xs text-zinc-600 transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 sm:w-auto sm:px-2.5 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
                 FOCUS_RING,
               )}
             >
@@ -254,7 +254,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
         {/* Mobile Primary Navigation Row */}
         <nav
           aria-label="移动端主导航"
-          className="flex justify-center border-t border-black/[0.06] px-3 py-2 md:hidden dark:border-white/[0.08]"
+          className="flex justify-center border-t border-black/[0.06] px-2.5 py-2 md:hidden dark:border-white/[0.08]"
         >
           <SmoothTabs
             items={navItems}
@@ -262,7 +262,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
             onChange={(id) => onTabChange(id as ActiveTab)}
             label="移动端主导航"
             tablistClassName="w-full justify-between"
-            tabClassName="flex-1 px-2.5 py-1.5 text-xs"
+            tabClassName="flex-1 justify-center gap-1 whitespace-nowrap px-1.5 py-1.5 text-[11px] sm:text-xs max-[380px]:[&_svg]:hidden"
           />
         </nav>
       </header>

@@ -463,7 +463,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                   />
 
                   {activeViewMode === 'practice' && sectionQuestions.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="no-scrollbar flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
                       {filterChips.map((chip) => {
                         const active = filterMode === chip.id;
                         return (
@@ -473,7 +473,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                             aria-pressed={active}
                             onClick={() => handleChangeFilterMode(chip.id)}
                             className={cn(
-                              'rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors duration-150',
+                              'shrink-0 rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors duration-150',
                               active
                                 ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900'
                                 : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100',
@@ -490,7 +490,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                         size="pill"
                         aria-pressed={shuffleOrder}
                         onClick={handleToggleShuffle}
-                        className="h-7 gap-1 px-2.5 text-xs"
+                        className="h-7 shrink-0 gap-1 px-2.5 text-xs"
                       >
                         <Shuffle aria-hidden="true" className="size-3" />
                         <span>随机</span>

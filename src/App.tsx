@@ -44,6 +44,7 @@ import {
   loadFontScale,
   loadLastSection,
   loadMasteredPoints,
+  loadOnboardingSeen,
   loadRecords,
   loadSectionCursors,
   loadSoundEnabled,
@@ -62,6 +63,7 @@ import {
   saveFontScale,
   saveLastSection,
   saveMasteredPoints,
+  saveOnboardingSeen,
   saveRecords,
   saveSectionCursors,
   saveSoundEnabled,
@@ -82,6 +84,7 @@ import {
   type StudySubMode,
 } from './components/LearningRadarPanel';
 import { MockExamModule } from './components/MockExamModule';
+import { OnboardingModal } from './components/OnboardingModal';
 import { PracticeView } from './components/PracticeView';
 import { ReviewModule } from './components/ReviewModule';
 import { SearchModal } from './components/SearchModal';
@@ -205,6 +208,16 @@ export default function App() {
   const [telemetryMap, setTelemetryMap] = useState<Record<string, QuestionTelemetryStat>>({});
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const setupPromptedRef = useRef(false);
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
+    if (getQueryParam('tour') === '1') return true;
+    if (loadOnboardingSeen()) return false;
+    const hasPriorProgress = Object.keys(records).length > 0 || examHistory.length > 0;
+    if (hasPriorProgress) {
+      saveOnboardingSeen(true);
+      return false;
+    }
+    return true;
+  });
   const [vaultData, setVaultData] = useState<VaultPayload | null>(null);
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
 
@@ -819,6 +832,14 @@ export default function App() {
   const handleCloseSearchModal = useCallback(() => setSearchModalOpen(false), []);
   const handleOpenBackupModal = useCallback(() => setBackupModalOpen(true), []);
   const handleCloseBackupModal = useCallback(() => setBackupModalOpen(false), []);
+  const handleCloseOnboarding = useCallback(() => {
+    saveOnboardingSeen(true);
+    setOnboardingOpen(false);
+  }, []);
+  const handleRestartOnboarding = useCallback(() => {
+    setBackupModalOpen(false);
+    setOnboardingOpen(true);
+  }, []);
   const handleExitSearchDrill = useCallback(() => setSearchDrill(null), []);
   const handleStartSearchDrill = useCallback(
     (title: string, qs: Question[]) => setSearchDrill({ title, questions: qs }),
@@ -1122,7 +1143,16 @@ export default function App() {
           onImportNotesJson={handleImportNotesJson}
           onResetCustomNotes={handleResetCustomNotes}
           onResetAllProgress={handleResetAllProgress}
+          onRestartOnboarding={handleRestartOnboarding}
           onNotify={notify}
+        />
+
+        <OnboardingModal
+          open={onboardingOpen && !showSplash && !setupModalOpen}
+          examDate={examDate}
+          soundEnabled={soundEnabled}
+          onChangeExamDate={handleChangeExamDate}
+          onClose={handleCloseOnboarding}
         />
 
         <TelemetrySetupModal
@@ -1153,7 +1183,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
               exit={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
               transition={{ duration: 0.2, ease: EASE_OUT }}
-              className="fixed right-5 bottom-5 z-50"
+              className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 sm:right-5 sm:bottom-5"
             >
               <StatusPill tone="inverted" dot className="px-3.5 py-2 shadow-lg">
                 {toast}

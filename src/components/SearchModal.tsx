@@ -241,7 +241,7 @@ const SearchModalContent: React.FC<Omit<SearchModalProps, 'open'>> = ({
           }}
           onKeyDown={handleInputKeyDown}
           placeholder="输入概念关键词全局搜题（如：剩余价值、实践、群众路线）..."
-          className="h-full min-w-0 flex-1 bg-transparent text-sm text-zinc-950 outline-none placeholder:text-zinc-400 dark:text-zinc-50 dark:placeholder:text-zinc-500"
+          className="h-full min-w-0 flex-1 bg-transparent text-base text-zinc-950 outline-none placeholder:text-zinc-400 sm:text-sm dark:text-zinc-50 dark:placeholder:text-zinc-500"
         />
 
         {keyword && (

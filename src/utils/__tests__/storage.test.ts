@@ -6,12 +6,14 @@ import {
   getLocalDateKey,
   isDueForEbbinghaus,
   loadFontScale,
+  loadOnboardingSeen,
   loadRecords,
   loadScratchpad,
   loadZenMode,
   onStorageError,
   recordDailyActivity,
   saveFontScale,
+  saveOnboardingSeen,
   saveRecords,
   saveScratchpad,
   saveZenMode,
@@ -192,5 +194,11 @@ describe('storage domain logic', () => {
     expect(loadScratchpad()).toBe('');
     saveScratchpad('实践是检验真理的唯一标准');
     expect(loadScratchpad()).toBe('实践是检验真理的唯一标准');
+
+    expect(loadOnboardingSeen()).toBe(false);
+    saveOnboardingSeen(true);
+    expect(loadOnboardingSeen()).toBe(true);
+    saveOnboardingSeen(false);
+    expect(loadOnboardingSeen()).toBe(false);
   });
 });

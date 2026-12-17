@@ -25,13 +25,13 @@ export const PracticeMobileBar: React.FC<PracticeMobileBarProps> = ({
   onSubmitMulti,
 }) => {
   const bar = (
-    <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-zinc-200 bg-white/95 px-4 py-2.5 backdrop-blur-md sm:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
+    <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-zinc-200 bg-white/95 px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-md sm:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
       <Button
         variant="outline"
         size="default"
         disabled={isFirst}
         onClick={onPrev}
-        className="flex-1 gap-1 text-xs"
+        className="min-h-[42px] flex-1 gap-1 text-xs"
       >
         <ArrowLeft aria-hidden="true" className="size-3.5" />
         <span>上一题</span>
@@ -43,7 +43,7 @@ export const PracticeMobileBar: React.FC<PracticeMobileBarProps> = ({
           size="default"
           disabled={draftCount === 0}
           onClick={onSubmitMulti}
-          className="flex-[2] text-xs font-semibold tabular-nums"
+          className="min-h-[42px] flex-[2] text-xs font-semibold tabular-nums"
         >
           提交答案 ({draftCount}项)
         </Button>
@@ -52,7 +52,7 @@ export const PracticeMobileBar: React.FC<PracticeMobileBarProps> = ({
           variant="default"
           size="default"
           onClick={onNext}
-          className="flex-[2] gap-1 text-xs font-semibold"
+          className="min-h-[42px] flex-[2] gap-1 text-xs font-semibold"
         >
           <span>{isLast ? '完成本组' : '下一题'}</span>
           <ArrowRight aria-hidden="true" className="size-3.5" />

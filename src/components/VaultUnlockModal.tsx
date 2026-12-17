@@ -65,7 +65,7 @@ const VaultUnlockForm: React.FC<{
           placeholder="请输入解锁码"
           disabled={submitting}
           className={cn(
-            'h-10 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm tracking-widest text-zinc-950 placeholder:tracking-normal placeholder:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500',
+            'h-10 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-base tracking-widest text-zinc-950 placeholder:tracking-normal placeholder:text-zinc-400 sm:text-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500',
             FOCUS_RING,
           )}
         />

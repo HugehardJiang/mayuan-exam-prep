@@ -218,6 +218,9 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
                 value={subTab}
                 onChange={(id) => setSubTab(id as ReviewSubTab)}
                 label="复习模块切换"
+                className="w-full sm:w-auto"
+                tablistClassName="w-full justify-between sm:w-auto"
+                tabClassName="flex-1 justify-center px-2 py-1.5 text-xs sm:flex-none sm:px-3"
               />
             </div>
 

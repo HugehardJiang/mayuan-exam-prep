@@ -483,7 +483,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
         surface="default"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
-        className="bui-enter relative mb-16 overflow-hidden sm:mb-0"
+        className="bui-enter relative mb-20 overflow-hidden sm:mb-0"
       >
         {/* Compact Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 sm:px-5 dark:border-zinc-800">
@@ -622,7 +622,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
         )}
 
         {/* Question Body */}
-        <div key={currentQuestion.id} className="animate-question-in px-5 py-6 sm:px-8">
+        <div key={currentQuestion.id} className="animate-question-in px-4 py-5 sm:px-8 sm:py-6">
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <Badge variant="subtle" size="sm">
               {isJudge
@@ -716,7 +716,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
                   disabled={Boolean(currentGraded)}
                   onClick={() => (isInstant ? submitInstant(opt.key) : toggleMultiOption(opt.key))}
                   className={cn(
-                    'group relative flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors duration-150 ease-out',
+                    'group relative flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.99] sm:px-4',
                     cardCls,
                     FOCUS_RING_INSET,
                   )}

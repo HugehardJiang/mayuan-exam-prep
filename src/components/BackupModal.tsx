@@ -1,4 +1,4 @@
-import { Download, FileUp, RotateCcw, Save } from 'lucide-react';
+import { Compass, Download, FileUp, RotateCcw, Save } from 'lucide-react';
 import React, { useId, useState } from 'react';
 import { FOCUS_RING } from '../lib/motion';
 import { cn } from '../lib/utils';
@@ -45,6 +45,7 @@ interface BackupModalProps {
   onImportNotesJson: (sections: Record<string, SectionNote>) => void;
   onResetCustomNotes: () => void;
   onResetAllProgress: () => void;
+  onRestartOnboarding?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -89,6 +90,7 @@ const BackupModalContent: React.FC<Omit<BackupModalProps, 'open' | 'onClose'>> =
   onImportNotesJson,
   onResetCustomNotes,
   onResetAllProgress,
+  onRestartOnboarding,
   onNotify,
 }) => {
   const initialSec = initialSectionId || 'ch0-s1';
@@ -321,6 +323,31 @@ const BackupModalContent: React.FC<Omit<BackupModalProps, 'open' | 'onClose'>> =
               />
             </CardContent>
           </Card>
+
+          {/* Onboarding Replay Card */}
+          {onRestartOnboarding && (
+            <Card radius="2xl" surface="subtle">
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                    新手指引教程
+                  </div>
+                  <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                    重温「挖空背诵 → 章节刷题 → 模考诊断 → 错题本」完整使用路线与手机端操作技巧。
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onRestartOnboarding}
+                  className="shrink-0 gap-1.5"
+                >
+                  <Compass aria-hidden="true" className="size-3.5" />
+                  <span>再次开始新手教程</span>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Full Local Data Reset Card */}
           <Card

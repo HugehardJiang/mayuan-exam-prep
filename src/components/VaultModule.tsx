@@ -415,6 +415,9 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                     setRevealedKeys({});
                   }}
                   label="资料版本切换"
+                  className="w-full sm:w-auto"
+                  tablistClassName="w-full justify-between sm:w-auto"
+                  tabClassName="flex-1 justify-center px-2.5 text-xs sm:flex-none sm:px-3"
                 />
               </div>
 
@@ -506,7 +509,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
                   placeholder="搜索本版本考点关键词（自动跨章检索）…"
                   aria-label="搜索冲刺资料"
                   className={cn(
-                    'h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pr-8 pl-8 text-xs text-zinc-950 placeholder:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500',
+                    'h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pr-8 pl-8 text-base text-zinc-950 placeholder:text-zinc-400 sm:text-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500',
                     FOCUS_RING,
                   )}
                 />
@@ -640,7 +643,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
 
         {/* Main Two-Column Layout */}
         {!isSearching && (
-          <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
             {chapterNav.map((item) => (
               <button
                 key={item.id}

@@ -26,6 +26,7 @@ export const STORAGE_KEYS = {
   FONT_SCALE: 'mayuan_prep_v1_font_scale',
   SCRATCHPAD: 'mayuan_prep_v1_scratchpad',
   VAULT_KEY: 'mayuan_prep_v1_vault_key',
+  ONBOARDING_SEEN: 'mayuan_prep_v1_onboarding_seen',
 } as const;
 
 export type FontScale = 'normal' | 'large' | 'xlarge';
@@ -636,4 +637,16 @@ export function clearVaultKey(): void {
   } catch {
     // ignore
   }
+}
+
+export function loadOnboardingSeen(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.ONBOARDING_SEEN) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveOnboardingSeen(seen: boolean): void {
+  safeSetString(STORAGE_KEYS.ONBOARDING_SEEN, seen ? '1' : '0');
 }

@@ -94,7 +94,7 @@ export const DailyMomentumBar: React.FC<DailyMomentumBarProps> = React.memo(
             variant="default"
             size="pill"
             onClick={onQuickSprint}
-            className="shrink-0 gap-1.5"
+            className="w-full shrink-0 justify-center gap-1.5 sm:w-auto"
           >
             <Zap aria-hidden="true" className="size-3.5" />
             <span>3分钟智能快刷 (10题)</span>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mayuan-v2.3.2';
+const CACHE_NAME = 'mayuan-v2.4.0';
 const PRECACHE_STATIC_URLS = [
   './favicon.png',
   './logo.png',

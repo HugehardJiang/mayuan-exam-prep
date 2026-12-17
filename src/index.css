@@ -33,6 +33,7 @@
   body {
     background-color: var(--bg-canvas) !important;
     color: var(--text-primary);
+    overflow-x: clip;
     font-family:
       -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
       'Noto Sans SC', 'Segoe UI', sans-serif;
@@ -40,9 +41,24 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
   button {
     cursor: pointer;
   }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .bui-mono {
