@@ -22,6 +22,7 @@ import type {
   Question,
   QuestionRecord,
   QuestionTelemetryStat,
+  QuestionVote,
   TelemetryAnswerMeta,
 } from '../types';
 import type {
@@ -33,6 +34,7 @@ import type {
   VaultSprintChapter,
 } from '../types/vault';
 import { playSoftClick } from '../utils/sound';
+import type { GradedState } from './practice/PracticeFeedback';
 import { PracticeView } from './PracticeView';
 import {
   Badge,
@@ -53,6 +55,8 @@ interface VaultModuleProps {
   data: VaultPayload;
   records: Record<string, QuestionRecord>;
   telemetryMap?: Record<string, QuestionTelemetryStat>;
+  questionVotes?: Record<string, QuestionVote>;
+  telemetryEnabled?: boolean;
   soundEnabled: boolean;
   autoAdvance: boolean;
   onToggleAutoAdvance: () => void;
@@ -64,6 +68,7 @@ interface VaultModuleProps {
     comboAfterAnswer?: number,
   ) => { removedFromWrongBook: boolean; record: QuestionRecord };
   onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
+  onVoteQuestion?: (questionId: string, vote: QuestionVote | 'none', graded: GradedState) => void;
   onToggleBookmark: (questionId: string) => void;
   onLock: () => void;
 }
@@ -88,12 +93,15 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
     data,
     records,
     telemetryMap,
+    questionVotes,
+    telemetryEnabled = true,
     soundEnabled,
     autoAdvance,
     onToggleAutoAdvance,
     onCelebrate,
     onRecordAnswer,
     onTelemetryAnswer,
+    onVoteQuestion,
     onToggleBookmark,
     onLock,
   }) => {
@@ -376,6 +384,8 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
             questions={activeQuiz.questions}
             records={records}
             telemetryMap={telemetryMap}
+            questionVotes={questionVotes}
+            telemetryEnabled={telemetryEnabled}
             source="practice"
             soundEnabled={soundEnabled}
             autoAdvance={autoAdvance}
@@ -383,6 +393,7 @@ export const VaultModule: React.FC<VaultModuleProps> = React.memo(
             onCelebrate={onCelebrate}
             onRecordAnswer={onRecordAnswer}
             onTelemetryAnswer={onTelemetryAnswer}
+            onVoteQuestion={onVoteQuestion}
             onToggleBookmark={onToggleBookmark}
             exitLabel="返回冲刺资料"
             onExit={() => setActiveQuiz(null)}

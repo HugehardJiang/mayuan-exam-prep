@@ -18,12 +18,14 @@ import type {
   Question,
   QuestionRecord,
   QuestionTelemetryStat,
+  QuestionVote,
   SectionNote,
   TelemetryAnswerMeta,
 } from '../types';
 import { shuffleArray } from '../utils/examGenerator';
 import { computeWeakSections } from '../utils/questionUtils';
 import { isDueForEbbinghaus } from '../utils/storage';
+import type { GradedState } from './practice/PracticeFeedback';
 import { PracticeView } from './PracticeView';
 import { Badge, Button, Card, EmptyState, HoldButton, SmoothTabs } from './bui';
 
@@ -33,6 +35,8 @@ interface ReviewModuleProps {
   questions: Question[];
   notesMap: Record<string, SectionNote>;
   telemetryMap?: Record<string, QuestionTelemetryStat>;
+  questionVotes?: Record<string, QuestionVote>;
+  telemetryEnabled?: boolean;
   records: Record<string, QuestionRecord>;
   soundEnabled: boolean;
   autoAdvance: boolean;
@@ -45,6 +49,7 @@ interface ReviewModuleProps {
     comboAfterAnswer?: number,
   ) => { removedFromWrongBook: boolean; record: QuestionRecord };
   onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
+  onVoteQuestion?: (questionId: string, vote: QuestionVote | 'none', graded: GradedState) => void;
   onToggleBookmark: (questionId: string) => void;
   onRemoveFromWrongBook: (questionId: string) => void;
   onDrillActiveChange?: (active: boolean) => void;
@@ -59,6 +64,8 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
     questions,
     notesMap,
     telemetryMap,
+    questionVotes,
+    telemetryEnabled = true,
     records,
     soundEnabled,
     autoAdvance,
@@ -66,6 +73,7 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
     onCelebrate,
     onRecordAnswer,
     onTelemetryAnswer,
+    onVoteQuestion,
     onToggleBookmark,
     onRemoveFromWrongBook,
     onDrillActiveChange,
@@ -163,6 +171,8 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
             records={records}
             notesMap={notesMap}
             telemetryMap={telemetryMap}
+            questionVotes={questionVotes}
+            telemetryEnabled={telemetryEnabled}
             source={drillSession.source}
             wrongBookMode={drillSession.wrongBookMode}
             soundEnabled={soundEnabled}
@@ -171,6 +181,7 @@ export const ReviewModule: React.FC<ReviewModuleProps> = React.memo(
             onCelebrate={onCelebrate}
             onRecordAnswer={onRecordAnswer}
             onTelemetryAnswer={onTelemetryAnswer}
+            onVoteQuestion={onVoteQuestion}
             onToggleBookmark={onToggleBookmark}
             onExit={() => {
               setDrillSession(null);

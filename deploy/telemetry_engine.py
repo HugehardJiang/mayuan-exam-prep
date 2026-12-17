@@ -33,6 +33,7 @@ except ImportError:  # pragma: no cover
     pymysql = None  # type: ignore
 
 ALLOWED_SOURCES = frozenset({"practice", "exam", "multi_drill", "judge_drill"})
+ALLOWED_VOTES = frozenset({"gem", "trash", "none"})
 RT_BUCKET_UPPER_MS = (1500, 2500, 4000, 6000, 9000, 13000, 18000, 25000, 35000, 50000, 75000, 180000)
 
 BETA_PRIORS: dict[str, tuple[float, float]] = {
@@ -54,6 +55,11 @@ REJECTION_REASONS = (
     "all_wrong_outlier",
     "careless_guesser",
     "rote_memorizer",
+    "vote_rate_limited",
+    "vote_invalid_payload",
+    "vote_unseen",
+    "vote_low_trust",
+    "vote_no_change",
 )
 
 
@@ -84,8 +90,12 @@ class TelemetryConfig:
     admin_token: str = ""
     allowed_origins: tuple[str, ...] = ("https://my.buugoo.com",)
     min_samples: int = 5
+    value_min_answers: int = 10
+    value_min_votes: int = 5
     rate_limit_per_min: int = 60
+    vote_rate_limit_per_min: int = 30
     max_queue_size: int = 50000
+    max_vote_queue_size: int = 20000
 
     @classmethod
     def from_env(cls) -> "TelemetryConfig":
@@ -108,7 +118,10 @@ class TelemetryConfig:
             admin_token=os.environ.get("TELEMETRY_ADMIN_TOKEN", "").strip(),
             allowed_origins=origins,
             min_samples=max(1, int(os.environ.get("TELEMETRY_MIN_SAMPLES", "5") or 5)),
+            value_min_answers=max(5, int(os.environ.get("TELEMETRY_VALUE_MIN_ANSWERS", "10") or 10)),
+            value_min_votes=max(2, int(os.environ.get("TELEMETRY_VALUE_MIN_VOTES", "5") or 5)),
             rate_limit_per_min=max(10, int(os.environ.get("TELEMETRY_RATE_LIMIT_PER_MIN", "60") or 60)),
+            vote_rate_limit_per_min=max(5, int(os.environ.get("TELEMETRY_VOTE_RATE_LIMIT_PER_MIN", "30") or 30)),
         )
 
 
@@ -735,13 +748,66 @@ class MySQLPersistence:
             return
         sql = self.schema_path.read_text(encoding="utf-8")
         await self.execute_sql(sql)
+        await self._ensure_quality_column()
+
+    async def _ensure_quality_column(self) -> None:
+        if not self.available:
+            return
+        check_sql = (
+            "SELECT COUNT(*) AS cnt FROM INFORMATION_SCHEMA.COLUMNS "
+            f"WHERE TABLE_SCHEMA={_sql_quote(self.cfg.mysql_database)} "
+            "AND TABLE_NAME='telemetry_question_stats' "
+            "AND COLUMN_NAME='quality_json'"
+        )
+        try:
+            has_col = False
+            if pymysql is not None:
+                rows = await asyncio.to_thread(self._run_pymysql, [check_sql], True)
+                if rows and int(rows[0].get("cnt", 0)) > 0:
+                    has_col = True
+            else:
+                assert self.mysql_bin is not None
+                env = os.environ.copy()
+                if self.cfg.mysql_password:
+                    env["MYSQL_PWD"] = self.cfg.mysql_password
+                else:
+                    env.pop("MYSQL_PWD", None)
+                cmd = [
+                    self.mysql_bin,
+                    "--batch",
+                    "--raw",
+                    "-N",
+                    f"-h{self.cfg.mysql_host}",
+                    f"-P{self.cfg.mysql_port}",
+                    f"-u{self.cfg.mysql_user}",
+                    "--default-character-set=utf8mb4",
+                    self.cfg.mysql_database,
+                    "-e",
+                    check_sql,
+                ]
+                proc = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    env=env,
+                )
+                stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=8.0)
+                if proc.returncode == 0 and stdout.decode("utf-8", "replace").strip().isdigit():
+                    has_col = int(stdout.decode("utf-8", "replace").strip()) > 0
+            if not has_col:
+                await self.execute_sql(
+                    "ALTER TABLE telemetry_question_stats ADD COLUMN quality_json TEXT NULL;"
+                )
+        except Exception as exc:
+            sys.stderr.write(f"[telemetry] schema column check warning: {exc}\n")
+            sys.stderr.flush()
 
     async def load_all_questions(self) -> dict[str, dict[str, Any]]:
         if not self.available:
             return {}
         query = (
             "SELECT question_id, q_type, n_raw, n_eff, correct_eff, rt_sum_ms, rt_count, "
-            "elo_b, opt_counts_json, wrong_counts_json, missed_counts_json, rt_buckets_json "
+            "elo_b, opt_counts_json, wrong_counts_json, missed_counts_json, rt_buckets_json, quality_json "
             "FROM telemetry_question_stats"
         )
         if pymysql is not None:
@@ -793,6 +859,15 @@ class MySQLPersistence:
         loaded: dict[str, dict[str, Any]] = {}
         for row in rows:
             qid = str(row["question_id"])
+            raw_quality = row.get("quality_json")
+            quality: dict[str, Any] = {}
+            if raw_quality and str(raw_quality) not in ("NULL", "None", "null"):
+                try:
+                    parsed_q = json.loads(str(raw_quality))
+                    if isinstance(parsed_q, dict):
+                        quality = parsed_q
+                except Exception:
+                    quality = {}
             loaded[qid] = {
                 "question_id": qid,
                 "q_type": str(row["q_type"]),
@@ -806,6 +881,14 @@ class MySQLPersistence:
                 "wrong_counts": json.loads(str(row["wrong_counts_json"]) or "{}"),
                 "missed_counts": json.loads(str(row["missed_counts_json"]) or "{}"),
                 "rt_buckets": json.loads(str(row["rt_buckets_json"]) or "[0,0,0,0,0,0,0,0,0,0,0,0]"),
+                "theta_c_sum": float(quality.get("theta_c_sum", 0.0)),
+                "theta_c_n": float(quality.get("theta_c_n", 0.0)),
+                "theta_w_sum": float(quality.get("theta_w_sum", 0.0)),
+                "theta_w_n": float(quality.get("theta_w_n", 0.0)),
+                "gem_raw": int(quality.get("gem_raw", 0)),
+                "trash_raw": int(quality.get("trash_raw", 0)),
+                "gem_eff": float(quality.get("gem_eff", 0.0)),
+                "trash_eff": float(quality.get("trash_eff", 0.0)),
             }
         return loaded
 
@@ -820,6 +903,16 @@ class MySQLPersistence:
         if question_states:
             values = []
             for st in question_states:
+                quality_obj = {
+                    "theta_c_sum": round(float(st.get("theta_c_sum", 0.0)), 4),
+                    "theta_c_n": round(float(st.get("theta_c_n", 0.0)), 4),
+                    "theta_w_sum": round(float(st.get("theta_w_sum", 0.0)), 4),
+                    "theta_w_n": round(float(st.get("theta_w_n", 0.0)), 4),
+                    "gem_raw": int(st.get("gem_raw", 0)),
+                    "trash_raw": int(st.get("trash_raw", 0)),
+                    "gem_eff": round(float(st.get("gem_eff", 0.0)), 4),
+                    "trash_eff": round(float(st.get("trash_eff", 0.0)), 4),
+                }
                 values.append(
                     "("
                     f"{_sql_quote(st['question_id'])},"
@@ -833,13 +926,14 @@ class MySQLPersistence:
                     f"{_sql_quote(json.dumps(st['opt_counts'], separators=(',', ':')))},"
                     f"{_sql_quote(json.dumps(st['wrong_counts'], separators=(',', ':')))},"
                     f"{_sql_quote(json.dumps(st['missed_counts'], separators=(',', ':')))},"
-                    f"{_sql_quote(json.dumps(st['rt_buckets'], separators=(',', ':')))}"
+                    f"{_sql_quote(json.dumps(st['rt_buckets'], separators=(',', ':')))},"
+                    f"{_sql_quote(json.dumps(quality_obj, separators=(',', ':')))}"
                     ")"
                 )
             stmts.append(
                 "INSERT INTO telemetry_question_stats "
                 "(question_id, q_type, n_raw, n_eff, correct_eff, rt_sum_ms, rt_count, elo_b, "
-                "opt_counts_json, wrong_counts_json, missed_counts_json, rt_buckets_json) VALUES "
+                "opt_counts_json, wrong_counts_json, missed_counts_json, rt_buckets_json, quality_json) VALUES "
                 + ",".join(values)
                 + " ON DUPLICATE KEY UPDATE "
                 "n_raw=GREATEST(n_raw, VALUES(n_raw)),"
@@ -851,7 +945,8 @@ class MySQLPersistence:
                 "opt_counts_json=VALUES(opt_counts_json),"
                 "wrong_counts_json=VALUES(wrong_counts_json),"
                 "missed_counts_json=VALUES(missed_counts_json),"
-                "rt_buckets_json=VALUES(rt_buckets_json);"
+                "rt_buckets_json=VALUES(rt_buckets_json),"
+                "quality_json=VALUES(quality_json);"
             )
 
         if rejection_deltas:
@@ -883,6 +978,14 @@ def empty_question_state(meta: QuestionMeta) -> dict[str, Any]:
         "wrong_counts": {k: 0.0 for k in meta.option_keys},
         "missed_counts": {k: 0.0 for k in meta.option_keys},
         "rt_buckets": [0] * len(RT_BUCKET_UPPER_MS),
+        "theta_c_sum": 0.0,
+        "theta_c_n": 0.0,
+        "theta_w_sum": 0.0,
+        "theta_w_n": 0.0,
+        "gem_raw": 0,
+        "trash_raw": 0,
+        "gem_eff": 0.0,
+        "trash_eff": 0.0,
     }
 
 
@@ -935,6 +1038,34 @@ def compute_elo_ability_weight(theta: float) -> float:
     return max(0.15, math.exp(-(dist * dist) / (2.0 * 1.2 * 1.2)))
 
 
+def _detect_session_anomaly(window: list[list[Any]]) -> str | None:
+    """Detect straightlining, low-effort, guessing, or rote-memorization session anomalies."""
+    win_len = len(window)
+    if win_len == 0:
+        return None
+    single_keys = [row[0] for row in window if row[0]]
+    if len(single_keys) >= 6 and len(set(single_keys[-6:])) == 1:
+        return "straightlining"
+    if len(single_keys) >= 10 and compute_option_entropy(single_keys) < 0.65:
+        return "straightlining"
+
+    if win_len >= 6:
+        effort_rate = sum(row[3] for row in window) / win_len
+        if effort_rate < 0.65:
+            return "low_effort_session"
+
+    win_acc = sum(row[1] for row in window) / win_len
+    mean_rt_ratio = sum(row[2] for row in window) / win_len
+
+    if win_len >= 8 and win_acc < 0.15:
+        return "all_wrong_outlier"
+    if win_len >= 10 and win_acc <= 0.28 and mean_rt_ratio < 0.45:
+        return "careless_guesser"
+    if win_len >= 12 and win_acc >= 0.96 and mean_rt_ratio < 0.55:
+        return "rote_memorizer"
+    return None
+
+
 @dataclasses.dataclass
 class EvaluationDecision:
     accepted: bool
@@ -944,6 +1075,15 @@ class EvaluationDecision:
     winsorized_rt_ms: int | None = None
     next_theta: float = 0.0
     next_elo_b: float = 0.0
+    voter_theta: float = 0.0
+
+
+@dataclasses.dataclass
+class VoteDecision:
+    accepted: bool
+    reason: str
+    next_vote: str = "none"
+    next_weight: float = 0.0
 
 
 def evaluate_event_in_session(
@@ -1003,27 +1143,9 @@ def evaluate_event_in_session(
         )
 
     # Stage 3: Session Behavioral Anomalies
-    single_keys = [row[0] for row in window if row[0]]
-    if len(single_keys) >= 6 and len(set(single_keys[-6:])) == 1:
-        return EvaluationDecision(accepted=False, reason="straightlining", is_correct=is_correct)
-    if len(single_keys) >= 10 and compute_option_entropy(single_keys) < 0.65:
-        return EvaluationDecision(accepted=False, reason="straightlining", is_correct=is_correct)
-
-    win_len = len(window)
-    if win_len >= 6:
-        effort_rate = sum(row[3] for row in window) / win_len
-        if effort_rate < 0.65:
-            return EvaluationDecision(accepted=False, reason="low_effort_session", is_correct=is_correct)
-
-    win_acc = sum(row[1] for row in window) / win_len
-    mean_rt_ratio = sum(row[2] for row in window) / win_len
-
-    if win_len >= 8 and win_acc < 0.15:
-        return EvaluationDecision(accepted=False, reason="all_wrong_outlier", is_correct=is_correct)
-    if win_len >= 10 and win_acc <= 0.28 and mean_rt_ratio < 0.45:
-        return EvaluationDecision(accepted=False, reason="careless_guesser", is_correct=is_correct)
-    if win_len >= 12 and win_acc >= 0.96 and mean_rt_ratio < 0.55:
-        return EvaluationDecision(accepted=False, reason="rote_memorizer", is_correct=is_correct)
+    anomaly = _detect_session_anomaly(window)
+    if anomaly is not None:
+        return EvaluationDecision(accepted=False, reason=anomaly, is_correct=is_correct)
 
     # Online Elo-IRT ability weighting & update
     theta = float(session_state.get("theta", 0.0))
@@ -1047,6 +1169,7 @@ def evaluate_event_in_session(
         winsorized_rt_ms=winsorized_rt,
         next_theta=next_theta,
         next_elo_b=next_elo_b,
+        voter_theta=theta,
     )
 
 
@@ -1057,10 +1180,16 @@ def apply_accepted_to_question(
     q_state: dict[str, Any],
 ) -> None:
     w = decision.weight
+    vt = float(decision.voter_theta)
     q_state["n_raw"] = int(q_state["n_raw"]) + 1
     q_state["n_eff"] = float(q_state["n_eff"]) + w
     if decision.is_correct:
         q_state["correct_eff"] = float(q_state["correct_eff"]) + w
+        q_state["theta_c_sum"] = float(q_state.get("theta_c_sum", 0.0)) + vt * w
+        q_state["theta_c_n"] = float(q_state.get("theta_c_n", 0.0)) + w
+    else:
+        q_state["theta_w_sum"] = float(q_state.get("theta_w_sum", 0.0)) + vt * w
+        q_state["theta_w_n"] = float(q_state.get("theta_w_n", 0.0)) + w
     q_state["elo_b"] = round(decision.next_elo_b, 4)
 
     if decision.winsorized_rt_ms is not None:
@@ -1090,10 +1219,178 @@ def apply_accepted_to_question(
     q_state["missed_counts"] = missed_counts
 
 
+def evaluate_vote_in_session(
+    meta: QuestionMeta,
+    vote: str,
+    already_seen: bool,
+    answered_correct: bool | None,
+    duration_ms: int | None,
+    prev_vote: str,
+    session_state: dict[str, Any],
+) -> VoteDecision:
+    """5-layer anti-gaming cleaning & debiasing for a question quality vote."""
+    if vote not in ALLOWED_VOTES:
+        return VoteDecision(accepted=False, reason="vote_invalid_payload")
+
+    clean_prev = prev_vote if prev_vote in ALLOWED_VOTES else "none"
+    if vote == clean_prev:
+        return VoteDecision(accepted=False, reason="vote_no_change")
+
+    if vote == "none":
+        return VoteDecision(accepted=True, reason="accepted", next_vote="none", next_weight=0.0)
+
+    # Layer 1: Answer-gated proof (must have answered in telemetry or supply plausible duration)
+    if not already_seen and (duration_ms is None or duration_ms < meta.rt_floor_ms):
+        return VoteDecision(accepted=False, reason="vote_unseen")
+
+    # Layer 2: Session credibility (block straightliners, rapid guessers, rote clickers)
+    window: list[list[Any]] = list(session_state.get("window", []))
+    if _detect_session_anomaly(window) is not None:
+        return VoteDecision(accepted=False, reason="vote_low_trust")
+
+    # Layer 3: Online IRT ability trust & exposure verification
+    theta = float(session_state.get("theta", 0.0))
+    sigmoid_theta = 1.0 / (1.0 + math.exp(-theta))
+    w = 0.70 + 0.30 * sigmoid_theta
+    if theta >= 0.6 and len(window) >= 5:
+        w += 0.10
+    if not already_seen:
+        w *= 0.65
+
+    # Layer 4: Outcome-conditioned rage-trashing debiasing
+    if vote == "trash":
+        if answered_correct is True:
+            w *= 1.15
+        elif answered_correct is False:
+            if theta >= 0.5 and (duration_ms or 0) >= meta.expected_normal_rt_ms:
+                w *= 0.75
+            else:
+                w *= 0.35
+    elif vote == "gem":
+        if answered_correct is False:
+            w *= 1.15
+        elif answered_correct is True:
+            w *= 0.95
+
+    # Layer 5: Polarity-spammer entropy attenuation
+    vote_char = "g" if vote == "gem" else "t"
+    vote_hist: list[str] = list(session_state.get("vote_hist", []))
+    if len(vote_hist) >= 6:
+        same_ratio = sum(1 for c in vote_hist if c == vote_char) / len(vote_hist)
+        if len(vote_hist) >= 12 and same_ratio >= 0.92:
+            return VoteDecision(accepted=False, reason="vote_low_trust")
+        if same_ratio >= 0.85:
+            w *= max(0.10, 1.0 - (same_ratio - 0.75) * 3.5)
+
+    vote_hist.append(vote_char)
+    if len(vote_hist) > 20:
+        vote_hist = vote_hist[-20:]
+    session_state["vote_hist"] = vote_hist
+
+    w = round(max(0.10, min(1.25, w)), 4)
+    return VoteDecision(accepted=True, reason="accepted", next_vote=vote, next_weight=w)
+
+
+def apply_vote_to_question(
+    q_state: dict[str, Any],
+    prev_vote: str,
+    prev_weight: float,
+    next_vote: str,
+    next_weight: float,
+) -> None:
+    """Apply exact O(1) idempotent vote delta onto a question state."""
+    pw = max(0.0, float(prev_weight))
+    if prev_vote == "gem":
+        q_state["gem_raw"] = max(0, int(q_state.get("gem_raw", 0)) - 1)
+        q_state["gem_eff"] = max(0.0, round(float(q_state.get("gem_eff", 0.0)) - pw, 4))
+    elif prev_vote == "trash":
+        q_state["trash_raw"] = max(0, int(q_state.get("trash_raw", 0)) - 1)
+        q_state["trash_eff"] = max(0.0, round(float(q_state.get("trash_eff", 0.0)) - pw, 4))
+
+    nw = max(0.0, float(next_weight))
+    if next_vote == "gem":
+        q_state["gem_raw"] = int(q_state.get("gem_raw", 0)) + 1
+        q_state["gem_eff"] = round(float(q_state.get("gem_eff", 0.0)) + nw, 4)
+    elif next_vote == "trash":
+        q_state["trash_raw"] = int(q_state.get("trash_raw", 0)) + 1
+        q_state["trash_eff"] = round(float(q_state.get("trash_eff", 0.0)) + nw, 4)
+
+
+def compute_question_value(
+    q_state: dict[str, Any],
+    smoothed_acc: float,
+    top_trap: dict[str, Any] | None,
+) -> tuple[int, str, str | None]:
+    """Compute exposure-normalized composite question value score (0-100), tier, and primary reason."""
+    n_eff = max(1.0, float(q_state.get("n_eff", 0.0)))
+    c_n = float(q_state.get("theta_c_n", 0.0))
+    w_n = float(q_state.get("theta_w_n", 0.0))
+    if c_n > 0.0 and w_n > 0.0:
+        d_raw = (float(q_state.get("theta_c_sum", 0.0)) / c_n) - (
+            float(q_state.get("theta_w_sum", 0.0)) / w_n
+        )
+        n_disc = min(c_n, w_n) * 2.0
+        d_shrunk = (d_raw * n_disc + 0.30 * 6.0) / (n_disc + 6.0)
+        disc_delta = max(-26.0, min(18.0, (d_shrunk - 0.30) * 28.0))
+    else:
+        disc_delta = 0.0
+
+    p = max(0.0, min(1.0, smoothed_acc))
+    if 0.35 <= p <= 0.76:
+        diff_score = 72.0
+    elif p > 0.76:
+        diff_score = max(26.0, 72.0 - ((p - 0.76) / 0.22) * 46.0)
+    else:
+        diff_score = 42.0 if disc_delta < -6.0 else 66.0
+
+    trap_bonus = 5.0 if (top_trap is not None and top_trap["pct"] >= 18 and disc_delta >= -4.0) else 0.0
+
+    gem_eff = float(q_state.get("gem_eff", 0.0))
+    trash_eff = float(q_state.get("trash_eff", 0.0))
+
+    # Silent-majority denominator prevents vocal-minority negativity bias when users rarely click 'gem'
+    net_trash = max(0.0, trash_eff - gem_eff * 1.2)
+    trash_rate = net_trash / (n_eff + 8.0)
+    trash_penalty = min(42.0, trash_rate * 150.0)
+
+    # Zero manual gem votes can still earn 'gem' via IRT discrimination; explicit gems give asymmetric boost
+    gem_boost = min(26.0, (gem_eff / (n_eff + 6.0)) * 85.0 + min(10.0, gem_eff * 2.2))
+
+    score = diff_score + disc_delta + trap_bonus + gem_boost - trash_penalty
+
+    # Consensus trash cap requires >=22% of exposed learners AND protects high-discrimination items
+    if net_trash >= 3.5 and trash_rate >= 0.22 and disc_delta < 6.0:
+        score = min(score, 36.0)
+    if gem_eff >= 3.0 and gem_eff > trash_eff * 1.5 and disc_delta >= -6.0:
+        score = max(score, 78.0)
+
+    value_score = max(0, min(100, round(score)))
+    if value_score >= 76:
+        value_tier = "gem"
+        value_reason: str | None = (
+            "consensus_gem" if (gem_eff >= 2.5 and gem_eff > trash_eff * 1.5) else "high_disc"
+        )
+    elif value_score <= 38:
+        value_tier = "low"
+        if net_trash >= 2.5 and trash_rate >= 0.16:
+            value_reason = "consensus_trash"
+        elif disc_delta <= -8.0:
+            value_reason = "negative_disc"
+        else:
+            value_reason = "trivial"
+    else:
+        value_tier = "normal"
+        value_reason = None
+
+    return value_score, value_tier, value_reason
+
+
 def build_public_question_stat(
     meta: QuestionMeta,
     q_state: dict[str, Any],
     min_samples: int,
+    value_min_answers: int = 10,
+    value_min_votes: int = 5,
 ) -> dict[str, Any] | None:
     n_raw = int(q_state.get("n_raw", 0))
     n_eff = float(q_state.get("n_eff", 0.0))
@@ -1146,6 +1443,22 @@ def build_public_question_stat(
     }
     if top_trap is not None:
         result["topTrap"] = top_trap
+
+    gem_raw = int(q_state.get("gem_raw", 0))
+    trash_raw = int(q_state.get("trash_raw", 0))
+    vote_raw = gem_raw + trash_raw
+    if vote_raw >= 3:
+        result["gemCount"] = gem_raw
+        result["trashCount"] = trash_raw
+
+    value_ready = (n_raw >= value_min_answers) or (vote_raw >= value_min_votes and n_raw >= min_samples)
+    if value_ready:
+        v_score, v_tier, v_reason = compute_question_value(q_state, smoothed, top_trap)
+        result["valueScore"] = v_score
+        result["valueTier"] = v_tier
+        if v_reason is not None:
+            result["valueReason"] = v_reason
+
     return result
 
 
@@ -1161,6 +1474,7 @@ class TelemetryService:
         self.cfg = cfg
         self.catalog = catalog
         self.queue: deque[tuple[str, dict[str, Any]]] = deque(maxlen=cfg.max_queue_size)
+        self.vote_queue: deque[tuple[str, dict[str, Any]]] = deque(maxlen=cfg.max_vote_queue_size)
         self.dropped_overflow = 0
         self.redis: AsyncRedisPool | None = (
             AsyncRedisPool(cfg.redis_host, cfg.redis_port, cfg.redis_password, cfg.redis_db)
@@ -1173,9 +1487,12 @@ class TelemetryService:
         # In-memory fallback/mirror state (authoritative in memory-only mode; cache in Redis mode)
         self.mem_questions: dict[str, dict[str, Any]] = {}
         self.mem_seen: dict[str, set[str]] = {}
+        self.mem_answer_outcomes: dict[str, dict[str, bool]] = {}
+        self.mem_votes: dict[str, dict[str, tuple[str, float]]] = {}
         self.mem_sessions: dict[str, dict[str, Any]] = {}
         self.mem_rejections: dict[str, int] = {}
         self.mem_rate_hits: dict[str, deque[float]] = {}
+        self.mem_vote_rate_hits: dict[str, deque[float]] = {}
 
         self._dirty_qids: set[str] = set()
         self._pending_rej_deltas: dict[str, int] = {}
@@ -1222,9 +1539,28 @@ class TelemetryService:
         return ""
 
     def _rebuild_snapshot_bytes(self, questions_stats: dict[str, dict[str, Any]]) -> None:
+        ready_count = 0
+        gem_count = 0
+        low_count = 0
+        for stat in questions_stats.values():
+            tier = stat.get("valueTier")
+            if tier is not None:
+                ready_count += 1
+                if tier == "gem":
+                    gem_count += 1
+                elif tier == "low":
+                    low_count += 1
+
         payload = {
             "generatedAt": int(time.time()),
             "minSamples": self.cfg.min_samples,
+            "valueModel": {
+                "minAnswers": self.cfg.value_min_answers,
+                "minVotes": self.cfg.value_min_votes,
+                "readyQuestions": ready_count,
+                "gemQuestions": gem_count,
+                "lowValueQuestions": low_count,
+            },
             "questions": questions_stats,
         }
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -1335,6 +1671,25 @@ class TelemetryService:
             accepted += 1
         return accepted
 
+    def enqueue_vote_batch(self, client_id: str, votes: list[dict[str, Any]], client_ip: str) -> int:
+        ip_hash = self._hash_token(client_ip or "unknown")
+        client_hash = self._hash_token(client_id)
+        accepted = 0
+        for v in votes[:25]:
+            item = {
+                "ipHash": ip_hash,
+                "clientHash": client_hash,
+                "questionId": v.get("questionId"),
+                "vote": v.get("vote"),
+                "durationMs": v.get("durationMs"),
+            }
+            if len(self.vote_queue) >= self.cfg.max_vote_queue_size:
+                self.dropped_overflow += 1
+                break
+            self.vote_queue.append((ip_hash, item))
+            accepted += 1
+        return accepted
+
     def _record_rejection(self, reason: str, mem_rej: dict[str, int] | None = None) -> None:
         self.mem_rejections[reason] = self.mem_rejections.get(reason, 0) + 1
         self._pending_rej_deltas[reason] = self._pending_rej_deltas.get(reason, 0) + 1
@@ -1375,24 +1730,37 @@ class TelemetryService:
                 sys.stderr.flush()
 
     async def flush_ingest_once(self) -> None:
-        if not self.queue:
-            return
-        batch: list[dict[str, Any]] = []
-        while self.queue and len(batch) < 500:
-            _, item = self.queue.popleft()
-            batch.append(item)
-        if not batch:
-            return
+        if self.queue:
+            batch: list[dict[str, Any]] = []
+            while self.queue and len(batch) < 500:
+                _, item = self.queue.popleft()
+                batch.append(item)
+            if batch:
+                if self.redis is not None:
+                    try:
+                        await self._process_batch_redis(batch)
+                    except Exception as exc:
+                        sys.stderr.write(f"[telemetry] Redis fallback to memory ({exc})\n")
+                        sys.stderr.flush()
+                        self._process_batch_memory(batch)
+                else:
+                    self._process_batch_memory(batch)
 
-        if self.redis is not None:
-            try:
-                await self._process_batch_redis(batch)
-                return
-            except Exception as exc:
-                sys.stderr.write(f"[telemetry] Redis fallback to memory ({exc})\n")
-                sys.stderr.flush()
-
-        self._process_batch_memory(batch)
+        if self.vote_queue:
+            vote_batch: list[dict[str, Any]] = []
+            while self.vote_queue and len(vote_batch) < 500:
+                _, item = self.vote_queue.popleft()
+                vote_batch.append(item)
+            if vote_batch:
+                if self.redis is not None:
+                    try:
+                        await self._process_votes_redis(vote_batch)
+                    except Exception as exc:
+                        sys.stderr.write(f"[telemetry] Redis votes fallback to memory ({exc})\n")
+                        sys.stderr.flush()
+                        self._process_votes_memory(vote_batch)
+                else:
+                    self._process_votes_memory(vote_batch)
 
     def _process_batch_memory(self, batch: list[dict[str, Any]]) -> None:
         now = time.time()
@@ -1448,11 +1816,65 @@ class TelemetryService:
                 continue
 
             seen_set.add(qid)
+            self.mem_answer_outcomes.setdefault(ch, {})[qid] = bool(decision.is_correct)
             if not decision.accepted:
                 self._record_rejection(decision.reason)
                 continue
 
             apply_accepted_to_question(meta, selected, decision, q_state)
+            self._dirty_qids.add(qid)
+
+    def _process_votes_memory(self, batch: list[dict[str, Any]]) -> None:
+        now = time.time()
+        cutoff = now - 60.0
+        for ev in batch:
+            ip_hash = ev["ipHash"]
+            dq = self.mem_vote_rate_hits.setdefault(ip_hash, deque())
+            while dq and dq[0] < cutoff:
+                dq.popleft()
+            if len(dq) >= self.cfg.vote_rate_limit_per_min:
+                self._record_rejection("vote_rate_limited")
+                continue
+            dq.append(now)
+
+            qid = str(ev.get("questionId") or "")
+            meta = self.catalog.get(qid)
+            if meta is None:
+                self._record_rejection("vote_invalid_payload")
+                continue
+
+            raw_dur = ev.get("durationMs")
+            duration_ms = (
+                int(raw_dur)
+                if isinstance(raw_dur, (int, float)) and not isinstance(raw_dur, bool)
+                else None
+            )
+            ch = ev["clientHash"]
+            already_seen = qid in self.mem_seen.get(ch, ())
+            answered_correct = self.mem_answer_outcomes.get(ch, {}).get(qid)
+            vmap = self.mem_votes.setdefault(ch, {})
+            prev_vote, prev_weight = vmap.get(qid, ("none", 0.0))
+            sess_state = self.mem_sessions.setdefault(ch, {"theta": 0.0, "window": []})
+
+            decision = evaluate_vote_in_session(
+                meta=meta,
+                vote=str(ev.get("vote") or ""),
+                already_seen=already_seen,
+                answered_correct=answered_correct,
+                duration_ms=duration_ms,
+                prev_vote=prev_vote,
+                session_state=sess_state,
+            )
+            if not decision.accepted:
+                self._record_rejection(decision.reason)
+                continue
+
+            q_state = self.mem_questions.setdefault(qid, empty_question_state(meta))
+            apply_vote_to_question(q_state, prev_vote, prev_weight, decision.next_vote, decision.next_weight)
+            if decision.next_vote == "none":
+                vmap.pop(qid, None)
+            else:
+                vmap[qid] = (decision.next_vote, decision.next_weight)
             self._dirty_qids.add(qid)
 
     async def _process_batch_redis(self, batch: list[dict[str, Any]]) -> None:
@@ -1541,7 +1963,7 @@ class TelemetryService:
 
         dirty_qids: set[str] = set()
         dirty_clients: set[str] = set()
-        new_seen: list[tuple[str, str]] = []
+        new_seen: list[tuple[str, str, bool]] = []
 
         for (ev, meta), was_seen in zip(staged, seen_flags):
             ch = ev["clientHash"]
@@ -1566,7 +1988,7 @@ class TelemetryService:
                 self._record_rejection(decision.reason)
                 continue
 
-            new_seen.append((ch, qid))
+            new_seen.append((ch, qid, bool(decision.is_correct)))
             dirty_clients.add(ch)
 
             if not decision.accepted:
@@ -1584,10 +2006,163 @@ class TelemetryService:
             rk = f"my:rl:{iph}:{minute_bucket}"
             write_cmds.append(("INCRBY", rk, inc))
             write_cmds.append(("EXPIRE", rk, 120))
-        for ch, qid in new_seen:
+        for ch, qid, is_corr in new_seen:
             sk = f"my:seen:{ch}"
             write_cmds.append(("SADD", sk, qid))
             write_cmds.append(("EXPIRE", sk, 90 * 86400))
+            res_k = f"my:res:{ch}"
+            write_cmds.append(("HSET", res_k, qid, "1" if is_corr else "0"))
+            write_cmds.append(("EXPIRE", res_k, 90 * 86400))
+        for ch in dirty_clients:
+            write_cmds.append(("SET", f"my:sess:{ch}", json.dumps(sessions[ch], separators=(",", ":")), "EX", 7200))
+        for qid in dirty_qids:
+            q_json = json.dumps(q_states[qid], separators=(",", ":"))
+            write_cmds.append(("HSET", "my:q:all", qid, q_json))
+            write_cmds.append(("SADD", "my:dirty:q", qid))
+        for r, cnt in rej_deltas.items():
+            if cnt > 0:
+                write_cmds.append(("HINCRBY", "my:rej:totals", r, cnt))
+                write_cmds.append(("HINCRBY", "my:dirty:rej", r, cnt))
+        if write_cmds:
+            await self.redis.pipeline(write_cmds)
+
+    async def _process_votes_redis(self, batch: list[dict[str, Any]]) -> None:
+        assert self.redis is not None
+        now = time.time()
+        minute_bucket = int(now // 60)
+
+        unique_ips = list({ev["ipHash"] for ev in batch})
+        rate_vals = await self.redis.pipeline(
+            [("GET", f"my:vrl:{iph}:{minute_bucket}") for iph in unique_ips]
+        )
+        ip_counts = {iph: int(val or 0) for iph, val in zip(unique_ips, rate_vals)}
+
+        staged: list[tuple[dict[str, Any], QuestionMeta]] = []
+        rate_inc: dict[str, int] = {}
+        rej_deltas: dict[str, int] = {}
+        for ev in batch:
+            iph = ev["ipHash"]
+            if ip_counts.get(iph, 0) + rate_inc.get(iph, 0) >= self.cfg.vote_rate_limit_per_min:
+                rej_deltas["vote_rate_limited"] = rej_deltas.get("vote_rate_limited", 0) + 1
+                self._record_rejection("vote_rate_limited")
+                continue
+            rate_inc[iph] = rate_inc.get(iph, 0) + 1
+
+            qid = str(ev.get("questionId") or "")
+            meta = self.catalog.get(qid)
+            if meta is None or str(ev.get("vote") or "") not in ALLOWED_VOTES:
+                rej_deltas["vote_invalid_payload"] = rej_deltas.get("vote_invalid_payload", 0) + 1
+                self._record_rejection("vote_invalid_payload")
+                continue
+            staged.append((ev, meta))
+
+        if not staged:
+            if rej_deltas:
+                await self.redis.pipeline(
+                    [("HINCRBY", "my:rej:totals", r, c) for r, c in rej_deltas.items()]
+                )
+            return
+
+        unique_clients = list({ev["clientHash"] for ev, _ in staged})
+        unique_qids = list({meta.id for _, meta in staged})
+
+        read_cmds: list[tuple[Any, ...]] = []
+        for ch in unique_clients:
+            read_cmds.append(("GET", f"my:sess:{ch}"))
+        for qid in unique_qids:
+            read_cmds.append(("HGET", "my:q:all", qid))
+        for ev, meta in staged:
+            read_cmds.append(("SISMEMBER", f"my:seen:{ev['clientHash']}", meta.id))
+            read_cmds.append(("HGET", f"my:res:{ev['clientHash']}", meta.id))
+            read_cmds.append(("HGET", f"my:vmap:{ev['clientHash']}", meta.id))
+
+        read_res = await self.redis.pipeline(read_cmds)
+        idx = 0
+        sessions: dict[str, dict[str, Any]] = {}
+        for ch in unique_clients:
+            raw_s = read_res[idx]
+            idx += 1
+            sessions[ch] = json.loads(raw_s) if raw_s else {"theta": 0.0, "window": []}
+
+        q_states: dict[str, dict[str, Any]] = {}
+        for qid in unique_qids:
+            raw_q = read_res[idx]
+            idx += 1
+            if raw_q:
+                q_states[qid] = json.loads(raw_q)
+            elif qid in self.mem_questions:
+                q_states[qid] = self.mem_questions[qid]
+            else:
+                q_states[qid] = empty_question_state(self.catalog[qid])
+
+        dirty_qids: set[str] = set()
+        dirty_clients: set[str] = set()
+        vote_updates: list[tuple[str, str, str, float]] = []
+
+        for ev, meta in staged:
+            was_seen = bool(int(read_res[idx] or 0))
+            raw_res = read_res[idx + 1]
+            raw_prev_v = read_res[idx + 2]
+            idx += 3
+
+            answered_correct: bool | None = (
+                True if raw_res == "1" else (False if raw_res == "0" else None)
+            )
+            prev_vote = "none"
+            prev_weight = 0.0
+            if raw_prev_v:
+                try:
+                    parsed_pv = json.loads(raw_prev_v)
+                    prev_vote = str(parsed_pv.get("v") or "none")
+                    prev_weight = float(parsed_pv.get("w") or 0.0)
+                except Exception:
+                    prev_vote = "none"
+                    prev_weight = 0.0
+
+            raw_dur = ev.get("durationMs")
+            duration_ms = (
+                int(raw_dur)
+                if isinstance(raw_dur, (int, float)) and not isinstance(raw_dur, bool)
+                else None
+            )
+            ch = ev["clientHash"]
+            qid = meta.id
+            sess_state = sessions[ch]
+            q_state = q_states[qid]
+
+            decision = evaluate_vote_in_session(
+                meta=meta,
+                vote=str(ev.get("vote") or ""),
+                already_seen=was_seen,
+                answered_correct=answered_correct,
+                duration_ms=duration_ms,
+                prev_vote=prev_vote,
+                session_state=sess_state,
+            )
+            if not decision.accepted:
+                rej_deltas[decision.reason] = rej_deltas.get(decision.reason, 0) + 1
+                self._record_rejection(decision.reason)
+                continue
+
+            apply_vote_to_question(q_state, prev_vote, prev_weight, decision.next_vote, decision.next_weight)
+            self.mem_questions[qid] = q_state
+            dirty_qids.add(qid)
+            self._dirty_qids.add(qid)
+            dirty_clients.add(ch)
+            vote_updates.append((ch, qid, decision.next_vote, decision.next_weight))
+
+        write_cmds: list[tuple[Any, ...]] = []
+        for iph, inc in rate_inc.items():
+            rk = f"my:vrl:{iph}:{minute_bucket}"
+            write_cmds.append(("INCRBY", rk, inc))
+            write_cmds.append(("EXPIRE", rk, 120))
+        for ch, qid, next_v, next_w in vote_updates:
+            vk = f"my:vmap:{ch}"
+            if next_v == "none":
+                write_cmds.append(("HDEL", vk, qid))
+            else:
+                write_cmds.append(("HSET", vk, qid, json.dumps({"v": next_v, "w": next_w}, separators=(",", ":"))))
+            write_cmds.append(("EXPIRE", vk, 90 * 86400))
         for ch in dirty_clients:
             write_cmds.append(("SET", f"my:sess:{ch}", json.dumps(sessions[ch], separators=(",", ":")), "EX", 7200))
         for qid in dirty_qids:
@@ -1621,7 +2196,13 @@ class TelemetryService:
             meta = self.catalog.get(qid)
             if meta is None:
                 continue
-            stat = build_public_question_stat(meta, q_state, self.cfg.min_samples)
+            stat = build_public_question_stat(
+                meta,
+                q_state,
+                self.cfg.min_samples,
+                self.cfg.value_min_answers,
+                self.cfg.value_min_votes,
+            )
             if stat is not None:
                 published[qid] = stat
         self._rebuild_snapshot_bytes(published)
@@ -1692,20 +2273,41 @@ class TelemetryService:
             meta = self.catalog.get(qid)
             if meta is None:
                 continue
-            pub = build_public_question_stat(meta, st, self.cfg.min_samples)
+            pub = build_public_question_stat(
+                meta,
+                st,
+                self.cfg.min_samples,
+                self.cfg.value_min_answers,
+                self.cfg.value_min_votes,
+            )
             if pub is not None:
                 published_stats.append((qid, pub))
         hardest = sorted(published_stats, key=lambda x: (x[1]["accuracy"], -x[1]["n"]))[:15]
+        value_ready_items = [(qid, s) for qid, s in published_stats if s.get("valueTier") is not None]
+        top_gems = sorted(
+            [item for item in value_ready_items if item[1].get("valueTier") == "gem"],
+            key=lambda x: (-int(x[1].get("valueScore", 0)), -int(x[1].get("gemCount", 0))),
+        )[:15]
+        top_trash = sorted(
+            [item for item in value_ready_items if item[1].get("valueTier") == "low"],
+            key=lambda x: (int(x[1].get("valueScore", 100)), -int(x[1].get("trashCount", 0))),
+        )[:15]
 
         payload = {
             "enabled": self.cfg.enabled,
             "mode": "redis+mysql" if (self.redis and self.mysql) else ("redis" if self.redis else ("mysql" if self.mysql else "memory")),
             "queueDepth": len(self.queue),
+            "voteQueueDepth": len(self.vote_queue),
             "droppedOverflow": self.dropped_overflow,
             "trackedQuestions": len(self.mem_questions),
             "publishedQuestions": len(published_stats),
+            "valueReadyQuestions": len(value_ready_items),
+            "gemQuestions": sum(1 for _, s in value_ready_items if s.get("valueTier") == "gem"),
+            "lowValueQuestions": sum(1 for _, s in value_ready_items if s.get("valueTier") == "low"),
             "rejections": rejections,
             "hardestTop15": [{"questionId": qid, **stat} for qid, stat in hardest],
+            "topGems": [{"questionId": qid, **stat} for qid, stat in top_gems],
+            "topTrash": [{"questionId": qid, **stat} for qid, stat in top_trash],
             "redisOk": self.redis.last_ok if self.redis else None,
             "mysqlOk": self.mysql.last_ok if self.mysql else None,
         }
@@ -1715,6 +2317,7 @@ class TelemetryService:
         return {
             "telemetry": self.cfg.enabled,
             "telemetryQueue": len(self.queue),
+            "telemetryVoteQueue": len(self.vote_queue),
             "telemetryPublished": self.published_count,
             "redisOk": self.redis.last_ok if self.redis else None,
             "mysqlOk": self.mysql.last_ok if self.mysql else None,

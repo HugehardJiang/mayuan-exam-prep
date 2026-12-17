@@ -9,6 +9,7 @@ import type {
   Question,
   QuestionRecord,
   QuestionTelemetryStat,
+  QuestionVote,
   SectionNote,
   TelemetryAnswerMeta,
 } from '../types';
@@ -30,6 +31,8 @@ interface PracticeViewProps {
   records: Record<string, QuestionRecord>;
   notesMap?: Record<string, SectionNote>;
   telemetryMap?: Record<string, QuestionTelemetryStat>;
+  questionVotes?: Record<string, QuestionVote>;
+  telemetryEnabled?: boolean;
   source: AnswerSource;
   wrongBookMode?: boolean;
   exitLabel?: string;
@@ -43,6 +46,7 @@ interface PracticeViewProps {
   nextSectionLabel?: string;
   onJumpToNote?: (sectionId: string, pointId?: string) => void;
   onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
+  onVoteQuestion?: (questionId: string, vote: QuestionVote | 'none', graded: GradedState) => void;
   onRecordAnswer: (
     questionId: string,
     isCorrect: boolean,
@@ -104,6 +108,8 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   records,
   notesMap,
   telemetryMap,
+  questionVotes,
+  telemetryEnabled = true,
   source,
   wrongBookMode = false,
   exitLabel = '返回',
@@ -117,6 +123,7 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
   nextSectionLabel,
   onJumpToNote,
   onTelemetryAnswer,
+  onVoteQuestion,
   onRecordAnswer,
   onToggleBookmark,
   onExit,
@@ -639,6 +646,16 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
                 错题连对 {qRec.consecutiveCorrect}/2 移出
               </Badge>
             )}
+            {telemetryMap?.[currentQuestion.id]?.valueTier === 'gem' && (
+              <Badge variant="success" size="sm">
+                绝世好题
+              </Badge>
+            )}
+            {telemetryMap?.[currentQuestion.id]?.valueTier === 'low' && (
+              <Badge variant="warning" size="sm">
+                低价值题
+              </Badge>
+            )}
           </div>
 
           <h3 className="bui-reading-stem text-base font-semibold leading-7 text-zinc-950 sm:text-[17px] sm:leading-8 dark:text-zinc-50">
@@ -777,6 +794,9 @@ const PracticeSession: React.FC<PracticeViewProps> = ({
                 graded={currentGraded}
                 sectionNote={sectionNote}
                 telemetryStat={telemetryMap?.[currentQuestion.id]}
+                userVote={questionVotes?.[currentQuestion.id] ?? null}
+                telemetryEnabled={telemetryEnabled}
+                onVoteQuestion={onVoteQuestion}
                 onJumpToNote={onJumpToNote}
               />
             </div>

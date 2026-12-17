@@ -627,5 +627,187 @@ class TelemetrySetupAndCliTests(unittest.TestCase):
             self.assertEqual(stats_payload["questions"]["vault-sprint-001"]["topTrap"]["kind"], "wrong")
 
 
+class QuestionValueAndVoteTests(unittest.TestCase):
+    def test_vote_cleaning_unseen_idempotent_rage_debias_and_spammer(self) -> None:
+        meta = make_meta(qid="q-v1", rt_floor_ms=1600)
+        q_state = te.empty_question_state(meta)
+
+        # Unseen with rapid/no duration -> rejected as vote_unseen
+        sess = {"theta": 0.0, "window": []}
+        d_unseen = te.evaluate_vote_in_session(meta, "trash", False, None, 400, "none", sess)
+        self.assertFalse(d_unseen.accepted)
+        self.assertEqual(d_unseen.reason, "vote_unseen")
+
+        # Rage-trashing: wrong answer + average ability vs correct answer + trash
+        sess_wrong = {"theta": -0.2, "window": [["A", 0, 0.5, 1]]}
+        d_rage = te.evaluate_vote_in_session(meta, "trash", True, False, 3000, "none", sess_wrong)
+        self.assertTrue(d_rage.accepted)
+        self.assertLess(d_rage.next_weight, 0.4)
+
+        sess_fair = {"theta": 1.2, "window": [["B", 1, 1.0, 1], ["B", 1, 1.0, 1], ["B", 1, 1.0, 1], ["B", 1, 1.0, 1], ["B", 1, 1.0, 1]]}
+        d_fair_trash = te.evaluate_vote_in_session(meta, "trash", True, True, 6000, "none", sess_fair)
+        self.assertTrue(d_fair_trash.accepted)
+        self.assertGreater(d_fair_trash.next_weight, 1.0)
+
+        # Idempotent duplicate vote rejected
+        d_dup = te.evaluate_vote_in_session(meta, "trash", True, True, 6000, "trash", sess_fair)
+        self.assertFalse(d_dup.accepted)
+        self.assertEqual(d_dup.reason, "vote_no_change")
+
+        # Apply vote -> switch -> cancel maintains exact accounting
+        te.apply_vote_to_question(q_state, "none", 0.0, "trash", d_fair_trash.next_weight)
+        self.assertEqual(q_state["trash_raw"], 1)
+        te.apply_vote_to_question(q_state, "trash", d_fair_trash.next_weight, "gem", 0.9)
+        self.assertEqual(q_state["trash_raw"], 0)
+        self.assertAlmostEqual(q_state["trash_eff"], 0.0, places=3)
+        self.assertEqual(q_state["gem_raw"], 1)
+        self.assertAlmostEqual(q_state["gem_eff"], 0.9, places=3)
+        te.apply_vote_to_question(q_state, "gem", 0.9, "none", 0.0)
+        self.assertEqual(q_state["gem_raw"], 0)
+        self.assertAlmostEqual(q_state["gem_eff"], 0.0, places=3)
+
+        # Polarity spammer blocked after 12 unanimous trash votes
+        spam_sess: dict = {"theta": 0.0, "window": [], "vote_hist": ["t"] * 12}
+        d_spam = te.evaluate_vote_in_session(meta, "trash", True, True, 5000, "none", spam_sess)
+        self.assertFalse(d_spam.accepted)
+        self.assertEqual(d_spam.reason, "vote_low_trust")
+
+    def test_composite_value_cold_start_tiers_and_http_vote_endpoint(self) -> None:
+        meta = make_meta(qid="q-gem-1")
+        meta_trash = make_meta(qid="q-trash-1")
+        catalog = {"q-gem-1": meta, "q-trash-1": meta_trash}
+
+        # Cold-start: 4 answers (>= min_samples=2, < value_min_answers=10) -> stat exists without valueTier
+        q_cold = te.empty_question_state(meta)
+        q_cold["n_raw"] = 4
+        q_cold["n_eff"] = 4.0
+        q_cold["correct_eff"] = 3.0
+        cold_stat = te.build_public_question_stat(meta, q_cold, min_samples=2, value_min_answers=10, value_min_votes=5)
+        self.assertIsNotNone(cold_stat)
+        assert cold_stat is not None
+        self.assertNotIn("valueTier", cold_stat)
+        self.assertNotIn("valueScore", cold_stat)
+
+        # High discrimination + gem consensus -> gem tier
+        q_gem = te.empty_question_state(meta)
+        q_gem.update(
+            {
+                "n_raw": 12,
+                "n_eff": 12.0,
+                "correct_eff": 7.0,
+                "theta_c_sum": 9.0,
+                "theta_c_n": 7.0,
+                "theta_w_sum": -4.5,
+                "theta_w_n": 5.0,
+                "gem_raw": 5,
+                "gem_eff": 4.8,
+                "trash_raw": 0,
+                "trash_eff": 0.0,
+            }
+        )
+        stat_gem = te.build_public_question_stat(meta, q_gem, min_samples=5, value_min_answers=10, value_min_votes=5)
+        assert stat_gem is not None
+        self.assertEqual(stat_gem["valueTier"], "gem")
+        self.assertGreaterEqual(stat_gem["valueScore"], 76)
+
+        # High discrimination + optimal difficulty + trap -> auto-promoted to 'gem' even with 0 votes
+        q_auto_gem = te.empty_question_state(meta)
+        q_auto_gem.update(
+            {
+                "n_raw": 14,
+                "n_eff": 14.0,
+                "correct_eff": 8.0,
+                "theta_c_sum": 11.0,
+                "theta_c_n": 8.0,
+                "theta_w_sum": -6.0,
+                "theta_w_n": 6.0,
+                "wrong_counts": {"A": 4.0},
+                "gem_raw": 0,
+                "gem_eff": 0.0,
+                "trash_raw": 0,
+                "trash_eff": 0.0,
+            }
+        )
+        stat_auto_gem = te.build_public_question_stat(meta, q_auto_gem, min_samples=5, value_min_answers=10, value_min_votes=5)
+        assert stat_auto_gem is not None
+        self.assertEqual(stat_auto_gem["valueTier"], "gem")
+        self.assertEqual(stat_auto_gem["valueReason"], "high_disc")
+
+        # Anti-negativity-bias: 100 attempts with 4 trash votes (0 gem) must NOT falsely downgrade to 'low'
+        q_vocal_minority = te.empty_question_state(meta)
+        q_vocal_minority.update(
+            {
+                "n_raw": 100,
+                "n_eff": 100.0,
+                "correct_eff": 65.0,
+                "theta_c_sum": 32.0,
+                "theta_c_n": 65.0,
+                "theta_w_sum": -10.0,
+                "theta_w_n": 35.0,
+                "gem_raw": 0,
+                "gem_eff": 0.0,
+                "trash_raw": 4,
+                "trash_eff": 4.0,
+            }
+        )
+        stat_vm = te.build_public_question_stat(meta, q_vocal_minority, min_samples=5, value_min_answers=10, value_min_votes=5)
+        assert stat_vm is not None
+        self.assertNotEqual(stat_vm["valueTier"], "low")
+        self.assertGreaterEqual(stat_vm["valueScore"], 60)
+
+        # Consensus trash (>=22% exposed users) -> low tier
+        q_trash = te.empty_question_state(meta_trash)
+        q_trash.update(
+            {
+                "n_raw": 12,
+                "n_eff": 12.0,
+                "correct_eff": 4.0,
+                "theta_c_sum": -2.0,
+                "theta_c_n": 4.0,
+                "theta_w_sum": 4.0,
+                "theta_w_n": 8.0,
+                "gem_raw": 0,
+                "gem_eff": 0.0,
+                "trash_raw": 5,
+                "trash_eff": 4.6,
+            }
+        )
+        stat_trash = te.build_public_question_stat(meta_trash, q_trash, min_samples=5, value_min_answers=10, value_min_votes=5)
+        assert stat_trash is not None
+        self.assertEqual(stat_trash["valueTier"], "low")
+        self.assertEqual(stat_trash["valueReason"], "consensus_trash")
+        self.assertLessEqual(stat_trash["valueScore"], 38)
+
+        # Enqueue answer + vote on TelemetryService and verify snapshot valueModel
+        cfg = te.TelemetryConfig(
+            enabled=True,
+            salt="salt-v",
+            min_samples=1,
+            value_min_answers=1,
+            value_min_votes=1,
+            redis_host="",
+            mysql_host="",
+        )
+        svc = te.TelemetryService(cfg, catalog)
+        svc.enqueue_batch(
+            "voter-1",
+            [{"questionId": "q-gem-1", "selected": ["B"], "durationMs": 5000, "attemptNumber": 1, "source": "practice"}],
+            "127.0.0.1",
+        )
+        queued_votes = svc.enqueue_vote_batch(
+            "voter-1",
+            [{"questionId": "q-gem-1", "vote": "gem", "durationMs": 5000}],
+            "127.0.0.1",
+        )
+        self.assertEqual(queued_votes, 1)
+        asyncio.run(svc.flush_ingest_once())
+        asyncio.run(svc.force_rebuild_snapshot())
+
+        payload = json.loads(svc.stats_raw.decode("utf-8"))
+        self.assertIn("valueModel", payload)
+        self.assertEqual(payload["valueModel"]["readyQuestions"], 1)
+        self.assertIn("valueTier", payload["questions"]["q-gem-1"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,9 +6,20 @@ import {
   ChevronUp,
   Info,
   Lightbulb,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import type { Question, QuestionTelemetryStat, SectionNote } from '../../types';
+import { FOCUS_RING } from '../../lib/motion';
+import { cn } from '../../lib/utils';
+import type {
+  Question,
+  QuestionTelemetryStat,
+  QuestionValueReason,
+  QuestionVote,
+  SectionNote,
+} from '../../types';
 import { gradeMultipleChoice } from '../../utils/examGenerator';
 import { parseClozeSegments } from '../../utils/notesLoader';
 import { getMatchedNotePoints } from '../../utils/questionUtils';
@@ -26,14 +37,28 @@ interface PracticeFeedbackProps {
   graded: GradedState;
   sectionNote: SectionNote | undefined;
   telemetryStat?: QuestionTelemetryStat;
+  userVote?: QuestionVote | null;
+  telemetryEnabled?: boolean;
+  onVoteQuestion?: (questionId: string, vote: QuestionVote | 'none', graded: GradedState) => void;
   onJumpToNote?: (sectionId: string, pointId?: string) => void;
 }
+
+const VALUE_REASON_LABELS: Record<QuestionValueReason, string> = {
+  consensus_trash: '多人标记低质',
+  negative_disc: '区分度偏低',
+  trivial: '送分水题',
+  consensus_gem: '高赞绝世好题',
+  high_disc: '高区分度好题',
+};
 
 export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
   question,
   graded,
   sectionNote,
   telemetryStat,
+  userVote = null,
+  telemetryEnabled = true,
+  onVoteQuestion,
   onJumpToNote,
 }) => {
   const [showNoteDrawer, setShowNoteDrawer] = useState(false);
@@ -273,6 +298,86 @@ export const PracticeFeedback: React.FC<PracticeFeedbackProps> = ({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {onVoteQuestion && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/80 bg-white/80 px-3.5 py-2.5 dark:border-zinc-800/80 dark:bg-zinc-950/60">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                题目质量评价
+              </span>
+              {telemetryStat?.valueTier === 'gem' ? (
+                <Badge variant="success" size="sm" className="gap-1">
+                  <Sparkles aria-hidden="true" className="size-3" />
+                  <span>
+                    绝世好题 · {telemetryStat.valueScore}分
+                    {telemetryStat.valueReason
+                      ? `（${VALUE_REASON_LABELS[telemetryStat.valueReason]}）`
+                      : ''}
+                  </span>
+                </Badge>
+              ) : telemetryStat?.valueTier === 'low' ? (
+                <Badge variant="warning" size="sm">
+                  低价值题 · {telemetryStat.valueScore}分
+                  {telemetryStat.valueReason
+                    ? `（${VALUE_REASON_LABELS[telemetryStat.valueReason]}）`
+                    : ''}
+                </Badge>
+              ) : telemetryStat?.valueScore !== undefined ? (
+                <Badge variant="subtle" size="sm">
+                  题目价值 {telemetryStat.valueScore} 分
+                </Badge>
+              ) : (
+                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {telemetryEnabled
+                    ? '数据积累中，你的评价将用于生成题目价值榜'
+                    : '匿名遥测已关闭，评价仅本地保存'}
+                </span>
+              )}
+              {(telemetryStat?.gemCount ?? 0) + (telemetryStat?.trashCount ?? 0) >= 3 && (
+                <span className="text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                  好题 {telemetryStat?.gemCount ?? 0} · 垃圾 {telemetryStat?.trashCount ?? 0}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={userVote === 'gem'}
+                onClick={() =>
+                  onVoteQuestion(question.id, userVote === 'gem' ? 'none' : 'gem', graded)
+                }
+                className={cn(
+                  'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors duration-150',
+                  userVote === 'gem'
+                    ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-emerald-300 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-emerald-700 dark:hover:text-emerald-300',
+                  FOCUS_RING,
+                )}
+              >
+                <ThumbsUp aria-hidden="true" className="size-3" />
+                <span>绝世好题</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={userVote === 'trash'}
+                onClick={() =>
+                  onVoteQuestion(question.id, userVote === 'trash' ? 'none' : 'trash', graded)
+                }
+                className={cn(
+                  'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors duration-150',
+                  userVote === 'trash'
+                    ? 'border-rose-600 bg-rose-600 text-white dark:border-rose-500 dark:bg-rose-500 dark:text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-rose-300 hover:text-rose-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-rose-700 dark:hover:text-rose-300',
+                  FOCUS_RING,
+                )}
+              >
+                <ThumbsDown aria-hidden="true" className="size-3" />
+                <span>垃圾题</span>
+              </button>
             </div>
           </div>
         )}

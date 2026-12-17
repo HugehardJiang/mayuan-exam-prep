@@ -12,8 +12,10 @@ import type {
   QuestionBank,
   QuestionRecord,
   QuestionTelemetryStat,
+  QuestionVote,
   SectionNote,
   TelemetryAnswerMeta,
+  TelemetryValueModelMeta,
   ThemeMode,
   VaultEnvelope,
   VaultPayload,
@@ -45,8 +47,10 @@ import {
   loadLastSection,
   loadMasteredPoints,
   loadOnboardingSeen,
+  loadQuestionVotes,
   loadRecords,
   loadSectionCursors,
+  loadSkipLowValue,
   loadSoundEnabled,
   loadTheme,
   loadVaultKey,
@@ -64,8 +68,10 @@ import {
   saveLastSection,
   saveMasteredPoints,
   saveOnboardingSeen,
+  saveQuestionVotes,
   saveRecords,
   saveSectionCursors,
+  saveSkipLowValue,
   saveSoundEnabled,
   saveTheme,
   saveVaultKey,
@@ -86,6 +92,7 @@ import {
 import { MockExamModule } from './components/MockExamModule';
 import { OnboardingTour, type TourStepId } from './components/OnboardingTour';
 import { PracticeView } from './components/PracticeView';
+import type { GradedState } from './components/practice/PracticeFeedback';
 import { ReviewModule } from './components/ReviewModule';
 import { SearchModal } from './components/SearchModal';
 import { SplashScreen } from './components/SplashScreen';
@@ -208,6 +215,13 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [telemetryEnabled, setTelemetryEnabled] = useState<boolean>(() => loadTelemetryEnabled());
   const [telemetryMap, setTelemetryMap] = useState<Record<string, QuestionTelemetryStat>>({});
+  const [telemetryValueModel, setTelemetryValueModel] = useState<
+    TelemetryValueModelMeta | undefined
+  >(undefined);
+  const [questionVotes, setQuestionVotes] = useState<Record<string, QuestionVote>>(() =>
+    loadQuestionVotes(),
+  );
+  const [skipLowValue, setSkipLowValue] = useState<boolean>(() => loadSkipLowValue());
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const setupPromptedRef = useRef(false);
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
@@ -305,6 +319,7 @@ export default function App() {
       fetchTelemetryStatsPayload().then((res) => {
         if (cancelled || !res) return;
         setTelemetryMap(res.questions);
+        if (res.valueModel) setTelemetryValueModel(res.valueModel);
         if (res.needsSetup && !setupPromptedRef.current) {
           setupPromptedRef.current = true;
           setSetupModalOpen(true);
@@ -532,13 +547,19 @@ export default function App() {
   );
 
   const handleGlobalQuickSprint = useCallback(() => {
-    const picked = buildQuickSprintQuestions(dedupedAllQuestions, recordsRef.current);
+    const picked = buildQuickSprintQuestions(
+      dedupedAllQuestions,
+      recordsRef.current,
+      Date.now(),
+      10,
+      telemetryMap,
+    );
     setSearchDrill({
       title: '3 分钟智能快刷（精选 10 题）',
       exitLabel: '返回上一视图',
       questions: picked,
     });
-  }, [dedupedAllQuestions]);
+  }, [dedupedAllQuestions, telemetryMap]);
 
   const handleToggleZenMode = useCallback(() => {
     playSoftClick(soundEnabled);
@@ -660,6 +681,44 @@ export default function App() {
       attemptNumber: meta.attemptNumber || 1,
     });
   }, []);
+
+  const handleVoteQuestion = useCallback(
+    (questionId: string, vote: QuestionVote | 'none', graded: GradedState) => {
+      playSoftClick(soundEnabled);
+      setQuestionVotes((prev) => {
+        const next = { ...prev };
+        if (vote === 'none') {
+          delete next[questionId];
+        } else {
+          next[questionId] = vote;
+        }
+        saveQuestionVotes(next);
+        return next;
+      });
+      telemetryCollector.recordVote({
+        questionId,
+        vote,
+        durationMs: Math.max(0, Math.round(graded.durationSec * 1000)),
+      });
+      notify(
+        vote === 'gem'
+          ? '已标记为绝世好题'
+          : vote === 'trash'
+            ? '已标记为垃圾题'
+            : '已取消题目评价',
+      );
+    },
+    [soundEnabled, notify],
+  );
+
+  const handleToggleSkipLowValue = useCallback(() => {
+    setSkipLowValue((prev) => {
+      const next = !prev;
+      saveSkipLowValue(next);
+      notify(next ? '已开启跳过低价值题' : '已显示本节全部题目');
+      return next;
+    });
+  }, [notify]);
 
   const handleTelemetryExamAnswers = useCallback((items: TelemetryAnswerMeta[]) => {
     for (const meta of items) {
@@ -1137,6 +1196,8 @@ export default function App() {
                   records={records}
                   notesMap={mergedNotes}
                   telemetryMap={telemetryMap}
+                  questionVotes={tourActive ? undefined : questionVotes}
+                  telemetryEnabled={telemetryEnabled}
                   source="practice"
                   soundEnabled={soundEnabled}
                   autoAdvance={autoAdvance}
@@ -1144,6 +1205,7 @@ export default function App() {
                   onCelebrate={triggerCelebrate}
                   onRecordAnswer={handleRecordAnswer}
                   onTelemetryAnswer={handleTelemetryAnswer}
+                  onVoteQuestion={tourActive ? undefined : handleVoteQuestion}
                   onToggleBookmark={handleToggleBookmark}
                   onJumpToNote={handleJumpToNoteFromDrill}
                   exitLabel={searchDrill.exitLabel ?? '结束搜题专练'}
@@ -1166,6 +1228,11 @@ export default function App() {
                     allQuestions={dedupedAllQuestions}
                     notesMap={mergedNotes}
                     telemetryMap={telemetryMap}
+                    telemetryValueModel={telemetryValueModel}
+                    telemetryEnabled={telemetryEnabled}
+                    questionVotes={tourActive ? undefined : questionVotes}
+                    skipLowValue={skipLowValue}
+                    onToggleSkipLowValue={handleToggleSkipLowValue}
                     records={records}
                     dailyStats={dailyStats}
                     masteredPoints={masteredPoints}
@@ -1192,6 +1259,7 @@ export default function App() {
                     onTourClozeRevealed={handleTourClozeRevealed}
                     onRecordAnswer={tourActive ? handleTourRecordAnswer : handleRecordAnswer}
                     onTelemetryAnswer={tourActive ? undefined : handleTelemetryAnswer}
+                    onVoteQuestion={tourActive ? undefined : handleVoteQuestion}
                     onToggleBookmark={handleToggleBookmark}
                   />
                 )}
@@ -1215,6 +1283,8 @@ export default function App() {
                     questions={questionBank.questions}
                     notesMap={mergedNotes}
                     telemetryMap={telemetryMap}
+                    questionVotes={tourActive ? undefined : questionVotes}
+                    telemetryEnabled={telemetryEnabled}
                     records={records}
                     soundEnabled={soundEnabled}
                     autoAdvance={autoAdvance}
@@ -1222,6 +1292,7 @@ export default function App() {
                     onCelebrate={triggerCelebrate}
                     onRecordAnswer={handleRecordAnswer}
                     onTelemetryAnswer={handleTelemetryAnswer}
+                    onVoteQuestion={tourActive ? undefined : handleVoteQuestion}
                     onToggleBookmark={handleToggleBookmark}
                     onRemoveFromWrongBook={handleRemoveFromWrongBook}
                   />
@@ -1232,12 +1303,15 @@ export default function App() {
                     data={vaultData}
                     records={records}
                     telemetryMap={telemetryMap}
+                    questionVotes={tourActive ? undefined : questionVotes}
+                    telemetryEnabled={telemetryEnabled}
                     soundEnabled={soundEnabled}
                     autoAdvance={autoAdvance}
                     onToggleAutoAdvance={handleToggleAutoAdvance}
                     onCelebrate={triggerCelebrate}
                     onRecordAnswer={handleRecordAnswer}
                     onTelemetryAnswer={handleTelemetryAnswer}
+                    onVoteQuestion={tourActive ? undefined : handleVoteQuestion}
                     onToggleBookmark={handleToggleBookmark}
                     onLock={handleLockVault}
                   />

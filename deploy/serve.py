@@ -658,6 +658,13 @@ class AsyncHttpServer:
                         "needsSetup": needs_setup,
                         "generatedAt": int(time.time()),
                         "minSamples": 5,
+                        "valueModel": {
+                            "minAnswers": 10,
+                            "minVotes": 5,
+                            "readyQuestions": 0,
+                            "gemQuestions": 0,
+                            "lowValueQuestions": 0,
+                        },
                         "questions": {},
                     },
                     separators=(",", ":"),
@@ -740,6 +747,33 @@ class AsyncHttpServer:
 
             client_ip = self._client_ip(xff, x_real_ip, peer_ip)
             queued = svc.enqueue_batch(client_id, valid_events, client_ip)
+            ok_b = json.dumps({"ok": True, "queued": queued}, separators=(",", ":")).encode("utf-8")
+            writer.write(build_json_response("202 Accepted", ok_b, keep_alive, cors))
+            await writer.drain()
+            return
+
+        if clean_path == "/api/telemetry/votes":
+            if method != "POST":
+                writer.write(ERR_405_KA if keep_alive else ERR_405_CLOSE)
+                await writer.drain()
+                return
+            try:
+                payload = json.loads(body_bytes.decode("utf-8"))
+                client_id = str(payload.get("clientId") or "").strip()
+                votes = payload.get("votes")
+                if not client_id or len(client_id) > 64 or not isinstance(votes, list) or not votes:
+                    raise ValueError("invalid vote payload")
+                valid_votes = [v for v in votes if isinstance(v, dict)]
+                if not valid_votes:
+                    raise ValueError("empty valid votes")
+            except Exception:
+                err_b = b'{"ok":false,"error":"invalid_payload"}'
+                writer.write(build_json_response("400 Bad Request", err_b, keep_alive, cors))
+                await writer.drain()
+                return
+
+            client_ip = self._client_ip(xff, x_real_ip, peer_ip)
+            queued = svc.enqueue_vote_batch(client_id, valid_votes, client_ip)
             ok_b = json.dumps({"ok": True, "queued": queued}, separators=(",", ":")).encode("utf-8")
             writer.write(build_json_response("202 Accepted", ok_b, keep_alive, cors))
             await writer.drain()

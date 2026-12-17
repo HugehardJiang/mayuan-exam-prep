@@ -1,4 +1,4 @@
-import { BookOpen, Menu, Minimize2, PenLine, Shuffle } from 'lucide-react';
+import { BookOpen, Filter, Menu, Minimize2, PenLine, Shuffle, Sparkles } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { FOCUS_RING } from '../lib/motion';
 import { cn } from '../lib/utils';
@@ -9,21 +9,27 @@ import type {
   Question,
   QuestionRecord,
   QuestionTelemetryStat,
+  QuestionVote,
   SectionMeta,
   SectionNote,
   TelemetryAnswerMeta,
+  TelemetryValueModelMeta,
 } from '../types';
 import {
+  type SectionPracticeBatchOptions,
   type SectionPracticeFilterMode,
   buildQuickSprintQuestions,
   buildSectionPracticeBatch,
+  computeChapterValueReadiness,
 } from '../utils/questionUtils';
+import { playSoftClick } from '../utils/sound';
 import { type DailyStats } from '../utils/storage';
 import { DailyMomentumBar } from './DailyMomentumBar';
 import { NotesCard } from './NotesCard';
 import { PracticeView } from './PracticeView';
+import { type GradedState } from './practice/PracticeFeedback';
 import { SidebarDrawer, SidebarTree } from './SidebarTree';
-import { Button, SmoothTabs, type SmoothTabItem } from './bui';
+import { Button, InlineAlert, SmoothTabs, type SmoothTabItem } from './bui';
 
 export type PracticeFilterMode = SectionPracticeFilterMode;
 
@@ -31,6 +37,8 @@ interface PracticeBatchSnapshot {
   sourceQuestions: readonly Question[];
   filterMode: PracticeFilterMode;
   shuffleOrder: boolean;
+  skipLowApplied: boolean;
+  recommendSort: boolean;
   questions: Question[];
   initialQuestionId?: string;
 }
@@ -64,12 +72,22 @@ function createBatchSnapshot(
   savedCursorId: string | undefined,
   records: Record<string, QuestionRecord>,
   preferInstant?: boolean,
+  batchOptions?: SectionPracticeBatchOptions,
 ): PracticeBatchSnapshot {
-  const batch = buildSectionPracticeBatch(sourceQuestions, filterMode, shuffleOrder, records);
+  const batch = buildSectionPracticeBatch(
+    sourceQuestions,
+    filterMode,
+    shuffleOrder,
+    records,
+    Math.random,
+    batchOptions,
+  );
   return {
     sourceQuestions,
     filterMode,
     shuffleOrder,
+    skipLowApplied: Boolean(batchOptions?.skipLowValue && batchOptions?.chapterReady),
+    recommendSort: Boolean(batchOptions?.recommendSort),
     questions: batch,
     initialQuestionId: computeInitialQuestionId(
       batch,
@@ -95,6 +113,11 @@ interface StudyModuleProps {
   allQuestions: Question[];
   notesMap: Record<string, SectionNote>;
   telemetryMap?: Record<string, QuestionTelemetryStat>;
+  telemetryValueModel?: TelemetryValueModelMeta;
+  telemetryEnabled?: boolean;
+  questionVotes?: Record<string, QuestionVote>;
+  skipLowValue?: boolean;
+  onToggleSkipLowValue?: () => void;
   records: Record<string, QuestionRecord>;
   dailyStats: DailyStats;
   masteredPoints: Record<string, boolean>;
@@ -126,6 +149,7 @@ interface StudyModuleProps {
     comboAfterAnswer?: number,
   ) => { removedFromWrongBook: boolean; record: QuestionRecord };
   onTelemetryAnswer?: (meta: TelemetryAnswerMeta) => void;
+  onVoteQuestion?: (questionId: string, vote: QuestionVote | 'none', graded: GradedState) => void;
   onToggleBookmark: (questionId: string) => void;
 }
 
@@ -143,6 +167,11 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     allQuestions,
     notesMap,
     telemetryMap,
+    telemetryValueModel,
+    telemetryEnabled = true,
+    questionVotes,
+    skipLowValue = false,
+    onToggleSkipLowValue,
     records,
     dailyStats,
     masteredPoints,
@@ -169,10 +198,13 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     onTourClozeRevealed,
     onRecordAnswer,
     onTelemetryAnswer,
+    onVoteQuestion,
     onToggleBookmark,
   }) => {
     const [filterMode, setFilterMode] = useState<PracticeFilterMode>('all');
     const [shuffleOrder, setShuffleOrder] = useState(false);
+    const [recommendSort, setRecommendSort] = useState(false);
+    const [showValueNotice, setShowValueNotice] = useState(false);
     const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
     const [sprintQuestions, setSprintQuestions] = useState<Question[] | null>(null);
 
@@ -209,6 +241,35 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
       [questionsBySection, currentInfo.section.id],
     );
 
+    const chapterQuestions = useMemo(
+      () => questions.filter((q) => q.chapterId === currentInfo.chapter.id),
+      [questions, currentInfo.chapter.id],
+    );
+
+    const chapterReadiness = useMemo(
+      () =>
+        computeChapterValueReadiness(
+          chapterQuestions,
+          sectionQuestions,
+          telemetryMap,
+          telemetryEnabled,
+          telemetryValueModel,
+        ),
+      [chapterQuestions, sectionQuestions, telemetryMap, telemetryEnabled, telemetryValueModel],
+    );
+
+    const canFilterLowValue = chapterReadiness.status === 'ready';
+    const effectiveSkipLow = Boolean(skipLowValue && canFilterLowValue);
+    const canRecommendSort =
+      chapterReadiness.status === 'ready' || chapterReadiness.status === 'ready_no_low';
+
+    const batchOptions: SectionPracticeBatchOptions = {
+      skipLowValue: effectiveSkipLow,
+      recommendSort: recommendSort && canRecommendSort,
+      telemetryMap,
+      chapterReady: canFilterLowValue,
+    };
+
     const [practiceBatch, setPracticeBatch] = useState<PracticeBatchSnapshot>(() =>
       createBatchSnapshot(
         sectionQuestions,
@@ -216,10 +277,16 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
         false,
         sectionCursors[currentInfo.section.id],
         records,
+        false,
+        batchOptions,
       ),
     );
 
-    if (practiceBatch.sourceQuestions !== sectionQuestions) {
+    if (
+      practiceBatch.sourceQuestions !== sectionQuestions ||
+      practiceBatch.skipLowApplied !== effectiveSkipLow ||
+      practiceBatch.recommendSort !== (recommendSort && canRecommendSort)
+    ) {
       setPracticeBatch(
         createBatchSnapshot(
           sectionQuestions,
@@ -227,6 +294,8 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
           shuffleOrder,
           sectionCursors[currentInfo.section.id],
           records,
+          false,
+          batchOptions,
         ),
       );
     }
@@ -255,6 +324,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
       nextFilter: PracticeFilterMode = filterMode,
       nextShuffle: boolean = shuffleOrder,
       preferInstant = false,
+      nextRecommend: boolean = recommendSort,
     ) => {
       setPracticeBatch(
         createBatchSnapshot(
@@ -264,6 +334,12 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
           sectionCursors[currentInfo.section.id],
           records,
           preferInstant,
+          {
+            skipLowValue: effectiveSkipLow,
+            recommendSort: nextRecommend && canRecommendSort,
+            telemetryMap,
+            chapterReady: canFilterLowValue,
+          },
         ),
       );
     };
@@ -275,10 +351,19 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
       onHighlightPoint(null);
       onChangeViewMode('notes');
       setFilterMode('all');
+      setShowValueNotice(false);
       setMobileTreeOpen(false);
       const nextSource = questionsBySection.get(secId) ?? [];
       setPracticeBatch(
-        createBatchSnapshot(nextSource, 'all', shuffleOrder, sectionCursors[secId], records),
+        createBatchSnapshot(
+          nextSource,
+          'all',
+          shuffleOrder,
+          sectionCursors[secId],
+          records,
+          false,
+          batchOptions,
+        ),
       );
     };
 
@@ -290,7 +375,33 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     const handleToggleShuffle = () => {
       const nextShuffle = !shuffleOrder;
       setShuffleOrder(nextShuffle);
-      refreshPracticeBatch(filterMode, nextShuffle);
+      if (nextShuffle && recommendSort) setRecommendSort(false);
+      refreshPracticeBatch(filterMode, nextShuffle, false, nextShuffle ? false : recommendSort);
+    };
+
+    const handleClickSkipLowValue = () => {
+      playSoftClick(soundEnabled);
+      if (chapterReadiness.status === 'offline' || chapterReadiness.status === 'insufficient') {
+        setShowValueNotice(true);
+        return;
+      }
+      if (chapterReadiness.status === 'ready_no_low' && !skipLowValue) {
+        setShowValueNotice(true);
+      }
+      onToggleSkipLowValue?.();
+    };
+
+    const handleClickRecommendSort = () => {
+      playSoftClick(soundEnabled);
+      if (!canRecommendSort) {
+        setShowValueNotice(true);
+        return;
+      }
+      const nextRec = !recommendSort;
+      setRecommendSort(nextRec);
+      const nextShuffle = nextRec ? false : shuffleOrder;
+      if (nextRec && shuffleOrder) setShuffleOrder(false);
+      refreshPracticeBatch(filterMode, nextShuffle, false, nextRec);
     };
 
     const handleJumpToNote = (sectionId: string, pointId?: string) => {
@@ -304,7 +415,9 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     };
 
     const handleQuickSprint = () => {
-      setSprintQuestions(buildQuickSprintQuestions(allQuestions, records));
+      setSprintQuestions(
+        buildQuickSprintQuestions(allQuestions, records, Date.now(), 10, telemetryMap),
+      );
       onSprintActiveChange?.(true);
     };
 
@@ -353,6 +466,8 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
               records={records}
               notesMap={notesMap}
               telemetryMap={telemetryMap}
+              questionVotes={questionVotes}
+              telemetryEnabled={telemetryEnabled}
               source="practice"
               soundEnabled={soundEnabled}
               autoAdvance={autoAdvance}
@@ -361,6 +476,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
               onCelebrate={onCelebrate}
               onRecordAnswer={onRecordAnswer}
               onTelemetryAnswer={onTelemetryAnswer}
+              onVoteQuestion={onVoteQuestion}
               onToggleBookmark={onToggleBookmark}
               exitLabel="返回章节学习"
               onExit={() => {
@@ -464,19 +580,47 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
               {/* Main Focus Area: 1 Mode at a Time */}
               <div className="min-w-0 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <SmoothTabs
-                    items={modeTabs}
-                    value={activeViewMode}
-                    label="学习模式"
-                    onChange={(id) => {
-                      const nextView = id as 'notes' | 'practice';
-                      onHighlightPoint(null);
-                      if (nextView === 'practice' && activeViewMode !== 'practice') {
-                        refreshPracticeBatch(filterMode, shuffleOrder);
-                      }
-                      onChangeViewMode(nextView);
-                    }}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SmoothTabs
+                      items={modeTabs}
+                      value={activeViewMode}
+                      label="学习模式"
+                      onChange={(id) => {
+                        const nextView = id as 'notes' | 'practice';
+                        onHighlightPoint(null);
+                        if (nextView === 'practice' && activeViewMode !== 'practice') {
+                          refreshPracticeBatch(filterMode, shuffleOrder);
+                        }
+                        onChangeViewMode(nextView);
+                      }}
+                    />
+
+                    {sectionQuestions.length > 0 && (
+                      <Button
+                        variant={skipLowValue && canFilterLowValue ? 'default' : 'outline'}
+                        size="pill"
+                        aria-pressed={skipLowValue && canFilterLowValue}
+                        onClick={handleClickSkipLowValue}
+                        className="h-8 shrink-0 gap-1.5 px-3 text-xs"
+                      >
+                        <Filter aria-hidden="true" className="size-3" />
+                        <span>跳过低价值题</span>
+                        {chapterReadiness.status === 'ready' ? (
+                          <span className="bui-mono text-[10px] opacity-80">
+                            {skipLowValue
+                              ? `已省${chapterReadiness.sectionLowValueCount}`
+                              : chapterReadiness.sectionLowValueCount > 0
+                                ? `可省${chapterReadiness.sectionLowValueCount}`
+                                : `本章-${chapterReadiness.chapterLowValueCount}`}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] opacity-70">
+                            {chapterReadiness.status === 'ready_no_low' ? '暂无低质' : '数据积累中'}
+                          </span>
+                        )}
+                      </Button>
+                    )}
+                  </div>
 
                   {activeViewMode === 'practice' && sectionQuestions.length > 0 && (
                     <div className="no-scrollbar flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
@@ -502,6 +646,17 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                       })}
 
                       <Button
+                        variant={recommendSort && canRecommendSort ? 'default' : 'outline'}
+                        size="pill"
+                        aria-pressed={recommendSort && canRecommendSort}
+                        onClick={handleClickRecommendSort}
+                        className="h-7 shrink-0 gap-1 px-2.5 text-xs"
+                      >
+                        <Sparkles aria-hidden="true" className="size-3" />
+                        <span>好题优先</span>
+                      </Button>
+
+                      <Button
                         variant={shuffleOrder ? 'default' : 'outline'}
                         size="pill"
                         aria-pressed={shuffleOrder}
@@ -514,6 +669,31 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     </div>
                   )}
                 </div>
+
+                {showValueNotice && (
+                  <InlineAlert
+                    tone="info"
+                    title={
+                      chapterReadiness.status === 'offline'
+                        ? '尚未连接遥测，暂未生成题目价值列表'
+                        : chapterReadiness.status === 'insufficient'
+                          ? '数据不足，尚未生成当前章节的题目价值列表'
+                          : '本章节暂无低价值题需要跳过'
+                    }
+                    description={
+                      chapterReadiness.status === 'offline'
+                        ? '当前处于离线或未连接遥测服务环境。刷题后仍可在解析卡中点击「绝世好题 / 垃圾题」本地标记，联网且群体样本充足后将自动生成章节价值榜。'
+                        : chapterReadiness.status === 'insufficient'
+                          ? `当前章节已达标 ${chapterReadiness.chapterReadyCount}/${chapterReadiness.chapterRequiredCount} 题（单题需至少 ${chapterReadiness.minAnswers} 人有效首答或 ${chapterReadiness.minVotes} 条有效质量评价）。建议先正常刷题并在解析下方点击「绝世好题 / 垃圾题」，样本达标后即可开启智能过滤与推荐。`
+                          : `本章节已达标 ${chapterReadiness.chapterReadyCount}/${chapterReadiness.chapterTotalCount} 题，暂未发现低价值水题/错题（含 ${chapterReadiness.chapterGemCount} 道高价值好题），已为你保留开关偏好。`
+                    }
+                    action={
+                      <Button variant="ghost" size="xs" onClick={() => setShowValueNotice(false)}>
+                        知道了
+                      </Button>
+                    }
+                  />
+                )}
 
                 {activeViewMode === 'notes' ? (
                   <NotesCard
@@ -543,6 +723,8 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     records={records}
                     notesMap={notesMap}
                     telemetryMap={telemetryMap}
+                    questionVotes={questionVotes}
+                    telemetryEnabled={telemetryEnabled}
                     source="practice"
                     wrongBookMode={filterMode === 'wrong'}
                     soundEnabled={soundEnabled}
@@ -564,9 +746,18 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     }
                     onRecordAnswer={onRecordAnswer}
                     onTelemetryAnswer={onTelemetryAnswer}
+                    onVoteQuestion={onVoteQuestion}
                     onToggleBookmark={onToggleBookmark}
-                    exitLabel="回看笔记"
-                    onExit={() => onChangeViewMode('notes')}
+                    exitLabel={
+                      effectiveSkipLow && practiceQuestions.length === 0
+                        ? '关闭低价值过滤'
+                        : '回看笔记'
+                    }
+                    onExit={
+                      effectiveSkipLow && practiceQuestions.length === 0
+                        ? () => onToggleSkipLowValue?.()
+                        : () => onChangeViewMode('notes')
+                    }
                   />
                 )}
               </div>

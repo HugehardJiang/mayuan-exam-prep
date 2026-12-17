@@ -163,6 +163,11 @@ export type ThemeMode = 'light' | 'dark';
 
 export * from './vault';
 
+export type QuestionVote = 'gem' | 'trash';
+export type QuestionValueTier = 'gem' | 'normal' | 'low';
+export type QuestionValueReason =
+  'consensus_trash' | 'negative_disc' | 'trivial' | 'consensus_gem' | 'high_disc';
+
 export interface TelemetryTrap {
   key: string;
   kind: 'wrong' | 'missed';
@@ -175,6 +180,19 @@ export interface QuestionTelemetryStat {
   avgSec: number;
   optionDist: Record<string, number>;
   topTrap?: TelemetryTrap;
+  valueScore?: number;
+  valueTier?: QuestionValueTier;
+  valueReason?: QuestionValueReason;
+  gemCount?: number;
+  trashCount?: number;
+}
+
+export interface TelemetryValueModelMeta {
+  minAnswers: number;
+  minVotes: number;
+  readyQuestions: number;
+  gemQuestions: number;
+  lowValueQuestions: number;
 }
 
 export interface TelemetryStatsPayload {
@@ -182,6 +200,7 @@ export interface TelemetryStatsPayload {
   needsSetup?: boolean;
   generatedAt: number;
   minSamples: number;
+  valueModel?: TelemetryValueModelMeta;
   questions: Record<string, QuestionTelemetryStat>;
 }
 
@@ -193,6 +212,12 @@ export interface TelemetryAnswerMeta {
   source: AnswerSource;
   optionChangedCount?: number;
   tabHidden?: boolean;
+}
+
+export interface TelemetryVoteMeta {
+  questionId: string;
+  vote: QuestionVote | 'none';
+  durationMs?: number;
 }
 
 export interface BackupPayload {

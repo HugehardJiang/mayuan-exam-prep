@@ -1,4 +1,10 @@
-import type { AnswerSource, QuestionTelemetryStat, TelemetryStatsPayload } from '../types';
+import type {
+  AnswerSource,
+  QuestionTelemetryStat,
+  TelemetryStatsPayload,
+  TelemetryValueModelMeta,
+  TelemetryVoteMeta,
+} from '../types';
 
 const CLIENT_ID_KEY = 'mayuan_telemetry_client_v1';
 const TELEMETRY_OPT_IN_KEY = 'mayuan_telemetry_enabled_v1';
@@ -64,6 +70,7 @@ export interface TelemetryStatsFetchResult {
   questions: Record<string, QuestionTelemetryStat>;
   needsSetup: boolean;
   enabled: boolean;
+  valueModel?: TelemetryValueModelMeta;
 }
 
 export interface TelemetrySetupPayload {
@@ -121,6 +128,7 @@ export async function fetchTelemetryStatsPayload(): Promise<TelemetryStatsFetchR
         questions: payload.questions,
         needsSetup: Boolean(payload.needsSetup),
         enabled: payload.enabled !== false,
+        valueModel: payload.valueModel,
       };
     }
   } catch {
@@ -158,7 +166,9 @@ export async function applyTelemetrySetup(
 
 export class TelemetryCollector {
   private queue: TelemetryQueuedEvent[] = [];
+  private voteQueue = new Map<string, TelemetryVoteMeta>();
   private flushTimer: number | null = null;
+  private voteTimer: number | null = null;
   private disabledUntil = 0;
   private enabled = true;
   private listenersBound = false;
@@ -171,7 +181,9 @@ export class TelemetryCollector {
     this.enabled = next;
     if (!next) {
       this.queue = [];
+      this.voteQueue.clear();
       this.clearTimer();
+      this.clearVoteTimer();
     }
   }
 
@@ -187,10 +199,12 @@ export class TelemetryCollector {
     const onHide = () => {
       if (document.visibilityState === 'hidden') {
         this.flush(true);
+        this.flushVotes(true);
       }
     };
     const onPageHide = () => {
       this.flush(true);
+      this.flushVotes(true);
     };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', onPageHide);
@@ -279,10 +293,99 @@ export class TelemetryCollector {
       });
   }
 
+  public recordVote(ev: TelemetryVoteMeta): void {
+    if (!this.enabled) return;
+    if (typeof window === 'undefined' || !window.location.protocol.startsWith('http')) return;
+    if (Date.now() < this.disabledUntil) return;
+    if (ev.vote !== 'gem' && ev.vote !== 'trash' && ev.vote !== 'none') return;
+
+    this.voteQueue.set(ev.questionId, {
+      questionId: ev.questionId,
+      vote: ev.vote,
+      durationMs:
+        typeof ev.durationMs === 'number' && Number.isFinite(ev.durationMs)
+          ? Math.max(0, Math.round(ev.durationMs))
+          : undefined,
+    });
+
+    if (this.voteQueue.size >= 4) {
+      this.flushVotes(false);
+    } else if (this.voteTimer === null) {
+      this.voteTimer = window.setTimeout(() => {
+        this.voteTimer = null;
+        this.flushVotes(false);
+      }, 1500);
+    }
+  }
+
+  public flushVotes(useBeacon = false): void {
+    this.clearVoteTimer();
+    if (!this.enabled || this.voteQueue.size === 0) return;
+    if (typeof window === 'undefined' || !window.location.protocol.startsWith('http')) {
+      this.voteQueue.clear();
+      return;
+    }
+    if (Date.now() < this.disabledUntil) {
+      this.voteQueue.clear();
+      return;
+    }
+
+    if (this.queue.length > 0) {
+      this.flush(useBeacon);
+    }
+
+    const votes = Array.from(this.voteQueue.values()).slice(0, 20);
+    for (const v of votes) {
+      this.voteQueue.delete(v.questionId);
+    }
+    const body = JSON.stringify({
+      clientId: getOrCreateTelemetryClientId(),
+      votes,
+    });
+
+    if (
+      useBeacon &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.sendBeacon === 'function'
+    ) {
+      try {
+        const blob = new Blob([body], { type: 'application/json' });
+        if (navigator.sendBeacon('./api/telemetry/votes', blob)) {
+          if (this.voteQueue.size > 0) this.flushVotes(true);
+          return;
+        }
+      } catch {
+        // Fallback to keepalive fetch below
+      }
+    }
+
+    fetch('./api/telemetry/votes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: true,
+    })
+      .then((res) => {
+        if (res.status === 404 || res.status === 503) {
+          this.disabledUntil = Date.now() + 10 * 60_000;
+        }
+      })
+      .catch(() => {
+        // Ignore network drops cleanly
+      });
+  }
+
   private clearTimer(): void {
     if (this.flushTimer !== null && typeof window !== 'undefined') {
       window.clearTimeout(this.flushTimer);
       this.flushTimer = null;
+    }
+  }
+
+  private clearVoteTimer(): void {
+    if (this.voteTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.voteTimer);
+      this.voteTimer = null;
     }
   }
 }

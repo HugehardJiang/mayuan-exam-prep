@@ -111,4 +111,29 @@ describe('telemetry client', () => {
     expect(parsed.events).toHaveLength(1);
     expect(parsed.events[0].questionId).toBe('q-valid');
   });
+
+  it('coalesces latest question quality votes and flushes answers before votes', () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{"ok":true}', { status: 202 }));
+
+    const collector = new TelemetryCollector(true);
+    collector.record({
+      questionId: 'q-v-1',
+      selected: ['A'],
+      durationMs: 4000,
+      attemptNumber: 1,
+      source: 'practice',
+    });
+    collector.recordVote({ questionId: 'q-v-1', vote: 'gem', durationMs: 4000 });
+    collector.recordVote({ questionId: 'q-v-1', vote: 'trash', durationMs: 4000 });
+
+    collector.flushVotes(false);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy.mock.calls[0][0]).toBe('./api/telemetry/events');
+    expect(fetchSpy.mock.calls[1][0]).toBe('./api/telemetry/votes');
+    const votePayload = JSON.parse(String(fetchSpy.mock.calls[1][1]?.body));
+    expect(votePayload.votes).toHaveLength(1);
+    expect(votePayload.votes[0].vote).toBe('trash');
+  });
 });

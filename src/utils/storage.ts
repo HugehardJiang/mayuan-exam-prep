@@ -3,6 +3,7 @@ import type {
   BankFilter,
   MockExamRecord,
   QuestionRecord,
+  QuestionVote,
   SectionNote,
   ThemeMode,
 } from '../types';
@@ -27,6 +28,8 @@ export const STORAGE_KEYS = {
   SCRATCHPAD: 'mayuan_prep_v1_scratchpad',
   VAULT_KEY: 'mayuan_prep_v1_vault_key',
   ONBOARDING_SEEN: 'mayuan_prep_v1_onboarding_seen',
+  QUESTION_VOTES: 'mayuan_question_votes_v1',
+  SKIP_LOW_VALUE: 'mayuan_skip_low_value_v1',
 } as const;
 
 export type FontScale = 'normal' | 'large' | 'xlarge';
@@ -649,4 +652,38 @@ export function loadOnboardingSeen(): boolean {
 
 export function saveOnboardingSeen(seen: boolean): void {
   safeSetString(STORAGE_KEYS.ONBOARDING_SEEN, seen ? '1' : '0');
+}
+
+export function loadQuestionVotes(): Record<string, QuestionVote> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.QUESTION_VOTES);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, QuestionVote> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v === 'gem' || v === 'trash') {
+        out[k] = v;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveQuestionVotes(votes: Record<string, QuestionVote>): void {
+  safeWriteJson(STORAGE_KEYS.QUESTION_VOTES, votes);
+}
+
+export function loadSkipLowValue(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.SKIP_LOW_VALUE) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveSkipLowValue(enabled: boolean): void {
+  safeSetString(STORAGE_KEYS.SKIP_LOW_VALUE, enabled ? 'true' : 'false');
 }

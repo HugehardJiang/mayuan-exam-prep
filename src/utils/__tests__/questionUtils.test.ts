@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import bundledNotesRaw from '../../data/knowledge_notes.json';
 import bundledBankRaw from '../../data/questions.json';
-import type { KnowledgeNotesFile, Question, QuestionBank, QuestionRecord } from '../../types';
+import type {
+  KnowledgeNotesFile,
+  Question,
+  QuestionBank,
+  QuestionRecord,
+  QuestionTelemetryStat,
+  TelemetryValueModelMeta,
+} from '../../types';
 import {
   buildSectionPracticeBatch,
+  computeChapterValueReadiness,
   computeWeakSections,
   dedupeStudyQuestions,
   findRelevantNotePoints,
@@ -162,5 +170,125 @@ describe('findRelevantNotePoints', () => {
     // Mutating records afterwards must not alter the snapshotted batch
     records[sample[2].id] = makeRecord(sample[2].id);
     expect(shuffled.map((q) => q.id)).toContain(sample[2].id);
+  });
+
+  it('computes chapter value readiness accurately for offline, insufficient, and ready states', () => {
+    const chQs = bank.questions.filter((q) => q.chapterId === 'ch0');
+    const secQs = chQs.filter((q) => q.sectionId === 'ch0-s1');
+    const model: TelemetryValueModelMeta = {
+      minAnswers: 10,
+      minVotes: 5,
+      readyQuestions: 0,
+      gemQuestions: 0,
+      lowValueQuestions: 0,
+    };
+
+    const offline = computeChapterValueReadiness(chQs, secQs, undefined, false, model);
+    expect(offline.status).toBe('offline');
+
+    const partialMap: Record<string, QuestionTelemetryStat> = {
+      [secQs[0].id]: {
+        n: 10,
+        accuracy: 70,
+        avgSec: 6,
+        optionDist: { A: 70 },
+        valueScore: 82,
+        valueTier: 'gem',
+      },
+    };
+    const insufficient = computeChapterValueReadiness(chQs, secQs, partialMap, true, model);
+    expect(insufficient.status).toBe('insufficient');
+
+    const fullMap: Record<string, QuestionTelemetryStat> = {};
+    chQs.forEach((q, idx) => {
+      fullMap[q.id] = {
+        n: 12,
+        accuracy: idx === 0 ? 96 : 62,
+        avgSec: 5,
+        optionDist: { A: 62 },
+        valueScore: idx === 0 ? 30 : idx === 1 ? 85 : 65,
+        valueTier: idx === 0 ? 'low' : idx === 1 ? 'gem' : 'normal',
+      };
+    });
+    const ready = computeChapterValueReadiness(chQs, secQs, fullMap, true, model);
+    expect(ready.status).toBe('ready');
+    expect(ready.chapterLowValueCount).toBe(1);
+    expect(ready.chapterGemCount).toBe(1);
+
+    const skipped = buildSectionPracticeBatch(secQs.slice(0, 4), 'all', false, {}, undefined, {
+      skipLowValue: true,
+      recommendSort: true,
+      telemetryMap: fullMap,
+      chapterReady: true,
+    });
+    expect(skipped[0].id).toBe(chQs[1].id);
+
+    // Anti-omission guard tests: sole-coverage notePointId, inWrongBook, and bookmarked are retained
+    const synthetic: Question[] = [
+      { ...secQs[0], id: 'q-cov-1', notePointIds: ['pt-shared'] },
+      { ...secQs[1], id: 'q-low-shared', notePointIds: ['pt-shared'] },
+      { ...secQs[2], id: 'q-low-sole', notePointIds: ['pt-sole'] },
+      { ...secQs[3], id: 'q-low-wrong', notePointIds: ['pt-shared'] },
+      { ...secQs[4], id: 'q-low-bookmark', notePointIds: ['pt-shared'] },
+    ];
+    const synthStats: Record<string, QuestionTelemetryStat> = {
+      'q-cov-1': {
+        n: 20,
+        accuracy: 65,
+        avgSec: 6,
+        optionDist: { A: 65 },
+        valueScore: 78,
+        valueTier: 'gem',
+      },
+      'q-low-shared': {
+        n: 20,
+        accuracy: 96,
+        avgSec: 3,
+        optionDist: { A: 96 },
+        valueScore: 28,
+        valueTier: 'low',
+      },
+      'q-low-sole': {
+        n: 20,
+        accuracy: 94,
+        avgSec: 4,
+        optionDist: { A: 94 },
+        valueScore: 32,
+        valueTier: 'low',
+      },
+      'q-low-wrong': {
+        n: 20,
+        accuracy: 95,
+        avgSec: 4,
+        optionDist: { A: 95 },
+        valueScore: 26,
+        valueTier: 'low',
+      },
+      'q-low-bookmark': {
+        n: 20,
+        accuracy: 95,
+        avgSec: 4,
+        optionDist: { A: 95 },
+        valueScore: 25,
+        valueTier: 'low',
+      },
+    };
+    const synthRecords: Record<string, QuestionRecord> = {
+      'q-low-wrong': makeRecord('q-low-wrong', { inWrongBook: true, lastResult: 'wrong' }),
+      'q-low-bookmark': makeRecord('q-low-bookmark', { bookmarked: true }),
+    };
+
+    const guardedIds = buildSectionPracticeBatch(synthetic, 'all', false, synthRecords, undefined, {
+      skipLowValue: true,
+      recommendSort: false,
+      telemetryMap: synthStats,
+      chapterReady: true,
+    }).map((q) => q.id);
+
+    expect(guardedIds).toContain('q-cov-1');
+    expect(guardedIds).not.toContain('q-low-shared'); // safely skipped because pt-shared is covered
+    expect(guardedIds).toContain('q-low-sole'); // retained by Knowledge-Point Coverage Guard
+    expect(guardedIds).toContain('q-low-wrong'); // retained by Personal Wrong-Book Guard
+    expect(guardedIds).toContain('q-low-bookmark'); // retained by Personal Bookmark Guard
   });
 });
