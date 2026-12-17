@@ -84,7 +84,7 @@ import {
   type StudySubMode,
 } from './components/LearningRadarPanel';
 import { MockExamModule } from './components/MockExamModule';
-import { OnboardingModal } from './components/OnboardingModal';
+import { OnboardingTour, type TourStepId } from './components/OnboardingTour';
 import { PracticeView } from './components/PracticeView';
 import { ReviewModule } from './components/ReviewModule';
 import { SearchModal } from './components/SearchModal';
@@ -115,6 +115,7 @@ function getQueryParam(key: string): string | null {
 }
 
 function getInitialTab(): ActiveTab {
+  if (getQueryParam('tour') === '1') return 'study';
   const param = getQueryParam('tab');
   if (param === 'study' || param === 'mock' || param === 'review') return param;
   return 'study';
@@ -146,8 +147,9 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
   const [examDate, setExamDate] = useState<string>(() => loadExamDate());
+  const firstSectionId = questionBank.chapters[0]?.sections[0]?.id ?? 'ch0-s1';
   const [selectedSectionId, setSelectedSectionId] = useState<string>(() =>
-    loadLastSection(questionBank.chapters[0]?.sections[0]?.id ?? 'ch0-s1'),
+    getQueryParam('tour') === '1' ? firstSectionId : loadLastSection(firstSectionId),
   );
 
   const [records, setRecords] = useState<Record<string, QuestionRecord>>(() => loadRecords());
@@ -218,6 +220,15 @@ export default function App() {
     }
     return true;
   });
+  const [tourStep, setTourStep] = useState<TourStepId>('cloze-toggle');
+  const [tourResetNonce, setTourResetNonce] = useState(0);
+  const tourTimerRef = useRef<number | null>(null);
+  const preTourSnapshotRef = useRef<{
+    activeTab: ActiveTab;
+    selectedSectionId: string;
+    studyViewMode: 'notes' | 'practice';
+    zenMode: boolean;
+  } | null>(null);
   const [vaultData, setVaultData] = useState<VaultPayload | null>(null);
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
 
@@ -478,6 +489,9 @@ export default function App() {
     return () => {
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
+      }
+      if (tourTimerRef.current !== null) {
+        window.clearTimeout(tourTimerRef.current);
       }
     };
   }, []);
@@ -806,11 +820,137 @@ export default function App() {
       ? Math.round((sessionStats.correct / sessionStats.answered) * 100)
       : null;
 
-  const handleOpenRadar = useCallback(() => {
-    setRadarDrawerOpen((v) => !v);
+  const tourActive = onboardingOpen && !showSplash && !setupModalOpen;
+
+  const clearTourTimer = useCallback(() => {
+    if (tourTimerRef.current !== null) {
+      window.clearTimeout(tourTimerRef.current);
+      tourTimerRef.current = null;
+    }
   }, []);
 
-  const handleCloseRadarDrawer = useCallback(() => setRadarDrawerOpen(false), []);
+  const scheduleTourStep = useCallback(
+    (nextStep: TourStepId, delayMs: number) => {
+      clearTourTimer();
+      tourTimerRef.current = window.setTimeout(() => {
+        tourTimerRef.current = null;
+        setTourStep(nextStep);
+      }, delayMs);
+    },
+    [clearTourTimer],
+  );
+
+  const finishTour = useCallback(
+    (completed: boolean) => {
+      clearTourTimer();
+      saveOnboardingSeen(true);
+      setOnboardingOpen(false);
+      setRadarDrawerOpen(false);
+      setTourResetNonce((n) => n + 1);
+      setTourStep('cloze-toggle');
+
+      const snapshot = preTourSnapshotRef.current;
+      preTourSnapshotRef.current = null;
+      if (snapshot) {
+        setActiveTab(snapshot.activeTab);
+        setSelectedSectionId(snapshot.selectedSectionId);
+        setStudyViewMode(snapshot.studyViewMode);
+        setZenMode(snapshot.zenMode);
+      } else {
+        setActiveTab('study');
+        setSelectedSectionId(firstSectionId);
+        setStudyViewMode('notes');
+      }
+
+      if (completed) {
+        playMilestoneSound(soundEnabled);
+        notify('新手引导完成，开始高效备考！');
+      }
+    },
+    [clearTourTimer, firstSectionId, soundEnabled, notify],
+  );
+
+  const handleSkipOnboarding = useCallback(() => finishTour(false), [finishTour]);
+  const handleCompleteOnboarding = useCallback(() => finishTour(true), [finishTour]);
+
+  const handleOpenRadar = useCallback(() => {
+    const nextOpen = !radarDrawerOpen;
+    if (nextOpen && tourActive && tourStep === 'open-radar') {
+      scheduleTourStep('radar-opened', 260);
+    }
+    setRadarDrawerOpen(nextOpen);
+  }, [radarDrawerOpen, tourActive, tourStep, scheduleTourStep]);
+
+  const handleCloseRadarDrawer = useCallback(() => {
+    if (tourActive && tourStep === 'radar-opened') {
+      finishTour(true);
+      return;
+    }
+    setRadarDrawerOpen(false);
+  }, [tourActive, tourStep, finishTour]);
+
+  const handleTourClozeModeChange = useCallback(
+    (enabled: boolean) => {
+      if (tourActive && tourStep === 'cloze-toggle' && enabled) {
+        scheduleTourStep('cloze-reveal', 180);
+      }
+    },
+    [tourActive, tourStep, scheduleTourStep],
+  );
+
+  const handleTourClozeRevealed = useCallback(() => {
+    if (tourActive && tourStep === 'cloze-reveal') {
+      scheduleTourStep('start-practice', 480);
+    }
+  }, [tourActive, tourStep, scheduleTourStep]);
+
+  const handleStudyViewModeChange = useCallback(
+    (nextMode: 'notes' | 'practice') => {
+      setStudyViewMode(nextMode);
+      if (tourActive && tourStep === 'start-practice' && nextMode === 'practice') {
+        scheduleTourStep('practice-answer', 200);
+      }
+    },
+    [tourActive, tourStep, scheduleTourStep],
+  );
+
+  const handleTourAdvance = useCallback(() => {
+    if (!tourActive) return;
+    if (tourStep === 'practice-feedback') {
+      clearTourTimer();
+      setTourStep('open-radar');
+    } else if (tourStep === 'radar-opened') {
+      finishTour(true);
+    } else {
+      const order: TourStepId[] = [
+        'cloze-toggle',
+        'cloze-reveal',
+        'start-practice',
+        'practice-answer',
+        'practice-feedback',
+        'open-radar',
+        'radar-opened',
+      ];
+      const idx = order.indexOf(tourStep);
+      if (idx >= 0 && idx < order.length - 1) {
+        setTourStep(order[idx + 1]);
+      }
+    }
+  }, [tourActive, tourStep, clearTourTimer, finishTour]);
+
+  const handleTourRecordAnswer = useCallback(
+    (questionId: string, isCorrect: boolean, durationSec: number) => {
+      if (tourStep === 'practice-answer') {
+        scheduleTourStep('practice-feedback', 280);
+      }
+      const outcome = applyAnswerRecord({}, questionId, isCorrect, durationSec);
+      return {
+        removedFromWrongBook: outcome.removedFromWrongBook,
+        record: outcome.record,
+      };
+    },
+    [tourStep, scheduleTourStep],
+  );
   const handleFinishSplash = useCallback(() => setShowSplash(false), []);
   const handleToggleTheme = useCallback(
     () => setTheme((t) => (t === 'light' ? 'dark' : 'light')),
@@ -832,15 +972,28 @@ export default function App() {
   const handleCloseSearchModal = useCallback(() => setSearchModalOpen(false), []);
   const handleOpenBackupModal = useCallback(() => setBackupModalOpen(true), []);
   const handleCloseBackupModal = useCallback(() => setBackupModalOpen(false), []);
-  const handleCloseOnboarding = useCallback(() => {
-    saveOnboardingSeen(true);
-    setOnboardingOpen(false);
-  }, []);
   const handleRestartOnboarding = useCallback(() => {
+    clearTourTimer();
+    preTourSnapshotRef.current = {
+      activeTab,
+      selectedSectionId,
+      studyViewMode,
+      zenMode,
+    };
     setShowSplash(false);
     setBackupModalOpen(false);
+    setSearchModalOpen(false);
+    setSearchDrill(null);
+    setRadarDrawerOpen(false);
+    setZenMode(false);
+    setActiveTab('study');
+    setStudySprintActive(false);
+    setSelectedSectionId(firstSectionId);
+    setStudyViewMode('notes');
+    setTourStep('cloze-toggle');
+    setTourResetNonce((n) => n + 1);
     setOnboardingOpen(true);
-  }, []);
+  }, [clearTourTimer, activeTab, selectedSectionId, studyViewMode, zenMode, firstSectionId]);
   const handleExitSearchDrill = useCallback(() => setSearchDrill(null), []);
   const handleStartSearchDrill = useCallback(
     (title: string, qs: Question[]) => setSearchDrill({ title, questions: qs }),
@@ -1027,14 +1180,18 @@ export default function App() {
                     selectedSectionId={selectedSectionId}
                     onSelectSection={handleSelectSection}
                     viewMode={studyViewMode}
-                    onChangeViewMode={setStudyViewMode}
+                    onChangeViewMode={handleStudyViewModeChange}
                     highlightPointId={highlightPointId}
                     onHighlightPoint={handleHighlightPoint}
                     onSprintActiveChange={setStudySprintActive}
                     zenMode={zenMode}
                     onExitZenMode={handleToggleZenMode}
-                    onRecordAnswer={handleRecordAnswer}
-                    onTelemetryAnswer={handleTelemetryAnswer}
+                    tourActive={tourActive}
+                    tourResetNonce={tourResetNonce}
+                    onTourClozeModeChange={handleTourClozeModeChange}
+                    onTourClozeRevealed={handleTourClozeRevealed}
+                    onRecordAnswer={tourActive ? handleTourRecordAnswer : handleRecordAnswer}
+                    onTelemetryAnswer={tourActive ? undefined : handleTelemetryAnswer}
                     onToggleBookmark={handleToggleBookmark}
                   />
                 )}
@@ -1107,6 +1264,7 @@ export default function App() {
             open={radarDrawerOpen}
             onClose={handleCloseRadarDrawer}
             side="right"
+            panelDataTour="radar-panel"
             title="学习雷达"
             description="实时刷题状态与当前上下文助手"
           >
@@ -1148,12 +1306,13 @@ export default function App() {
           onNotify={notify}
         />
 
-        <OnboardingModal
-          open={onboardingOpen && !showSplash && !setupModalOpen}
-          examDate={examDate}
+        <OnboardingTour
+          open={tourActive}
+          step={tourStep}
           soundEnabled={soundEnabled}
-          onChangeExamDate={handleChangeExamDate}
-          onClose={handleCloseOnboarding}
+          onAdvance={handleTourAdvance}
+          onSkip={handleSkipOnboarding}
+          onComplete={handleCompleteOnboarding}
         />
 
         <TelemetrySetupModal

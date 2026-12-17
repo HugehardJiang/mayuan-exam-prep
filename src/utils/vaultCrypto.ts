@@ -337,10 +337,12 @@ function aes256CtrCryptPure(key: Uint8Array, iv: Uint8Array, data: Uint8Array): 
 
 async function gunzipBytes(compressed: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream !== 'undefined') {
-    const stream = new Blob([toArrayBuffer(compressed)])
-      .stream()
-      .pipeThrough(new DecompressionStream('gzip'));
-    const buf = await new Response(stream).arrayBuffer();
+    const ds = new DecompressionStream('gzip');
+    const writer = ds.writable.getWriter();
+    const [, buf] = await Promise.all([
+      writer.write(toArrayBuffer(compressed)).then(() => writer.close()),
+      new Response(ds.readable).arrayBuffer(),
+    ]);
     return new Uint8Array(buf);
   }
   throw new Error('当前浏览器不支持 Gzip 解压');
@@ -348,10 +350,12 @@ async function gunzipBytes(compressed: Uint8Array): Promise<Uint8Array> {
 
 async function gzipBytes(raw: Uint8Array): Promise<Uint8Array> {
   if (typeof CompressionStream !== 'undefined') {
-    const stream = new Blob([toArrayBuffer(raw)])
-      .stream()
-      .pipeThrough(new CompressionStream('gzip'));
-    const buf = await new Response(stream).arrayBuffer();
+    const cs = new CompressionStream('gzip');
+    const writer = cs.writable.getWriter();
+    const [, buf] = await Promise.all([
+      writer.write(toArrayBuffer(raw)).then(() => writer.close()),
+      new Response(cs.readable).arrayBuffer(),
+    ]);
     return new Uint8Array(buf);
   }
   throw new Error('当前运行环境不支持 Gzip 压缩');

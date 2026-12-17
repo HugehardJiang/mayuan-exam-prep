@@ -19,6 +19,7 @@ export interface SpoilerProps {
   /** Accessible label while hidden. */
   label?: string;
   className?: string;
+  'data-tour'?: string;
 }
 
 const DENSITY = 1 / 6;
@@ -337,6 +338,7 @@ export function Spoiler({
   onRevealedChange,
   label = '隐藏内容，点击或按回车显示',
   className,
+  'data-tour': dataTour,
 }: SpoilerProps) {
   const [ownRevealed, setOwnRevealed] = useState(defaultRevealed);
   const revealed = revealedProp ?? ownRevealed;
@@ -529,6 +531,7 @@ export function Spoiler({
   if (revealed) {
     return (
       <span
+        data-tour={dataTour}
         className={cn(
           shape,
           'bg-zinc-100 font-medium text-zinc-950 outline-none dark:bg-zinc-800/80 dark:text-zinc-50',
@@ -545,6 +548,7 @@ export function Spoiler({
 
   return (
     <span
+      data-tour={dataTour}
       aria-label={label}
       className={cn(
         shape,

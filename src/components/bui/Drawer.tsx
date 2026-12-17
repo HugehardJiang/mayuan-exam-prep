@@ -15,6 +15,7 @@ export interface DrawerProps {
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  panelDataTour?: string;
 }
 
 export function Drawer({
@@ -26,6 +27,7 @@ export function Drawer({
   children,
   footer,
   className,
+  panelDataTour,
 }: DrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -73,6 +75,7 @@ export function Drawer({
         >
           <motion.div
             ref={panelRef}
+            data-tour={panelDataTour}
             role="dialog"
             aria-modal="true"
             aria-labelledby={title ? titleId : undefined}

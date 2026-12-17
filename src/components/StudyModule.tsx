@@ -41,7 +41,11 @@ function computeInitialQuestionId(
   shuffleOrder: boolean,
   savedCursorId: string | undefined,
   records: Record<string, QuestionRecord>,
+  preferInstant?: boolean,
 ): string | undefined {
+  if (preferInstant && batch.length > 0) {
+    return (batch.find((q) => q.type !== 'multiple') ?? batch[0])?.id;
+  }
   if (filterMode !== 'all' || shuffleOrder || batch.length === 0) return undefined;
   if (savedCursorId) {
     const match = batch.find((q) => q.id === savedCursorId);
@@ -59,6 +63,7 @@ function createBatchSnapshot(
   shuffleOrder: boolean,
   savedCursorId: string | undefined,
   records: Record<string, QuestionRecord>,
+  preferInstant?: boolean,
 ): PracticeBatchSnapshot {
   const batch = buildSectionPracticeBatch(sourceQuestions, filterMode, shuffleOrder, records);
   return {
@@ -72,6 +77,7 @@ function createBatchSnapshot(
       shuffleOrder,
       savedCursorId,
       records,
+      preferInstant,
     ),
   };
 }
@@ -109,6 +115,10 @@ interface StudyModuleProps {
   onSprintActiveChange?: (active: boolean) => void;
   zenMode?: boolean;
   onExitZenMode?: () => void;
+  tourActive?: boolean;
+  tourResetNonce?: number;
+  onTourClozeModeChange?: (enabled: boolean) => void;
+  onTourClozeRevealed?: () => void;
   onRecordAnswer: (
     questionId: string,
     isCorrect: boolean,
@@ -153,6 +163,10 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     onSprintActiveChange,
     zenMode = false,
     onExitZenMode,
+    tourActive = false,
+    tourResetNonce = 0,
+    onTourClozeModeChange,
+    onTourClozeRevealed,
     onRecordAnswer,
     onTelemetryAnswer,
     onToggleBookmark,
@@ -240,6 +254,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     const refreshPracticeBatch = (
       nextFilter: PracticeFilterMode = filterMode,
       nextShuffle: boolean = shuffleOrder,
+      preferInstant = false,
     ) => {
       setPracticeBatch(
         createBatchSnapshot(
@@ -248,6 +263,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
           nextShuffle,
           sectionCursors[currentInfo.section.id],
           records,
+          preferInstant,
         ),
       );
     };
@@ -501,7 +517,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
 
                 {activeViewMode === 'notes' ? (
                   <NotesCard
-                    key={currentInfo.section.id}
+                    key={`${currentInfo.section.id}-${tourResetNonce}`}
                     chapterTitle={currentInfo.chapter.title}
                     section={currentInfo.section}
                     note={notesMap[currentInfo.section.id]}
@@ -510,15 +526,18 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     soundEnabled={soundEnabled}
                     highlightPointId={highlightPointId}
                     onToggleMasteredPoint={onToggleMasteredPoint}
+                    onClozeModeChange={onTourClozeModeChange}
+                    onClozeRevealed={onTourClozeRevealed}
                     onStartPractice={() => {
                       setFilterMode('all');
-                      refreshPracticeBatch('all', shuffleOrder);
+                      refreshPracticeBatch('all', tourActive ? false : shuffleOrder, tourActive);
                       onHighlightPoint(null);
                       onChangeViewMode('practice');
                     }}
                   />
                 ) : (
                   <PracticeView
+                    key={`study-practice-${tourResetNonce}`}
                     title={`${currentInfo.chapter.title} · ${currentInfo.section.title}`}
                     questions={practiceQuestions}
                     records={records}
@@ -527,10 +546,12 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     source="practice"
                     wrongBookMode={filterMode === 'wrong'}
                     soundEnabled={soundEnabled}
-                    autoAdvance={autoAdvance}
+                    autoAdvance={autoAdvance && !tourActive}
                     onToggleAutoAdvance={onToggleAutoAdvance}
                     initialQuestionId={initialQuestionId}
-                    onIndexChange={(qid) => onUpdateSectionCursor(currentInfo.section.id, qid)}
+                    onIndexChange={(qid) => {
+                      if (!tourActive) onUpdateSectionCursor(currentInfo.section.id, qid);
+                    }}
                     onJumpToNote={handleJumpToNote}
                     onCelebrate={onCelebrate}
                     onNextSection={

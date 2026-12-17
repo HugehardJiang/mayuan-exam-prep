@@ -26,6 +26,8 @@ interface NotesCardProps {
   highlightPointId?: string | null;
   onToggleMasteredPoint: (pointId: string) => void;
   onStartPractice: () => void;
+  onClozeModeChange?: (enabled: boolean) => void;
+  onClozeRevealed?: () => void;
 }
 
 const CN_NUMERALS = [
@@ -63,6 +65,8 @@ export const NotesCard: React.FC<NotesCardProps> = React.memo(
     highlightPointId,
     onToggleMasteredPoint,
     onStartPractice,
+    onClozeModeChange,
+    onClozeRevealed,
   }) => {
     const [clozeMode, setClozeMode] = useState(false);
     const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
@@ -111,6 +115,7 @@ export const NotesCard: React.FC<NotesCardProps> = React.memo(
       if (!revealed) return;
       playSoftClick(soundEnabled);
       setRevealedKeys((prev) => ({ ...prev, [key]: true }));
+      onClozeRevealed?.();
     };
 
     const revealAll = () => {
@@ -161,13 +166,16 @@ export const NotesCard: React.FC<NotesCardProps> = React.memo(
 
             <div className="flex flex-wrap items-center gap-2">
               <Button
+                data-tour="cloze-toggle"
                 variant={clozeMode ? 'secondary' : 'outline'}
                 size="sm"
                 aria-pressed={clozeMode}
                 onClick={() => {
                   playSoftClick(soundEnabled);
-                  setClozeMode((v) => !v);
+                  const next = !clozeMode;
+                  setClozeMode(next);
                   setRevealedKeys({});
+                  onClozeModeChange?.(next);
                 }}
                 className={cn(
                   'gap-1.5',
@@ -184,7 +192,13 @@ export const NotesCard: React.FC<NotesCardProps> = React.memo(
               </Button>
 
               {totalQuestions > 0 && (
-                <Button variant="default" size="sm" onClick={onStartPractice} className="gap-1.5">
+                <Button
+                  data-tour="start-practice"
+                  variant="default"
+                  size="sm"
+                  onClick={onStartPractice}
+                  className="gap-1.5"
+                >
                   <span>开始本节刷题 ({totalQuestions})</span>
                   <ArrowRight aria-hidden="true" className="size-3.5" />
                 </Button>
@@ -294,6 +308,7 @@ export const NotesCard: React.FC<NotesCardProps> = React.memo(
                           return (
                             <Spoiler
                               key={seg.key}
+                              data-tour={seg.key === clozeKeys[0] ? 'first-cloze' : undefined}
                               revealed={Boolean(revealedKeys[seg.key])}
                               onRevealedChange={(rev) => handleSpoilerReveal(seg.key, rev)}
                               label="隐藏考点关键词，点击或按回车显示"

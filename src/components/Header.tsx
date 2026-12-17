@@ -65,7 +65,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
       if (!onSecretTrigger) return;
       const now = Date.now();
       if (now - lastTriggerAtRef.current < 600) return;
-      const recent = logoClickTimestampsRef.current.filter((t) => now - t <= 2500);
+      const recent = logoClickTimestampsRef.current.filter((t) => now - t <= 4000);
       recent.push(now);
       if (recent.length >= 5) {
         logoClickTimestampsRef.current = [];
@@ -119,14 +119,19 @@ export const Header: React.FC<HeaderProps> = React.memo(
         <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center">
           {/* Left: Logo + App Title + Exam Countdown Pill */}
           <div className="flex min-w-0 items-center gap-2 lg:justify-self-start">
-            <div className="flex min-w-0 items-center gap-2">
-              <span onClick={handleLogoTap} className="inline-flex shrink-0 select-none">
+            <button
+              type="button"
+              onClick={handleLogoTap}
+              aria-label="马原备考通"
+              className="flex min-w-0 touch-manipulation select-none items-center gap-2 bg-transparent py-1 pr-1 text-left cursor-default focus:outline-none"
+            >
+              <span className="inline-flex shrink-0">
                 <BuugooLogo size={24} />
               </span>
               <span className="truncate text-[15px] leading-none font-semibold tracking-tight text-zinc-950 dark:text-white">
                 马原备考通
               </span>
-            </div>
+            </button>
 
             {editingDate ? (
               <input
@@ -191,6 +196,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
 
             <button
               type="button"
+              data-tour="radar-btn"
               onClick={onOpenRadar}
               aria-expanded={radarOpen}
               aria-label="打开学习雷达"
