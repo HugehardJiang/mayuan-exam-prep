@@ -109,6 +109,7 @@ interface StudyModuleProps {
   onToggleDedupe: () => void;
   rawAllCount: number;
   dedupedAllCount: number;
+  curatedCount?: number;
   questions: Question[];
   allQuestions: Question[];
   notesMap: Record<string, SectionNote>;
@@ -163,6 +164,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
     onToggleDedupe,
     rawAllCount,
     dedupedAllCount,
+    curatedCount = 0,
     questions,
     allQuestions,
     notesMap,
@@ -516,16 +518,32 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
 
             {/* Mobile Drawer Trigger */}
             {!zenMode && (
-              <div className="flex items-center justify-between gap-3 lg:hidden">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setMobileTreeOpen(true)}
-                  className="shrink-0 gap-1.5"
-                >
-                  <Menu aria-hidden="true" className="size-3.5" />
-                  <span>目录</span>
-                </Button>
+              <div className="flex items-center justify-between gap-2 lg:hidden">
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMobileTreeOpen(true)}
+                    className="shrink-0 gap-1.5"
+                  >
+                    <Menu aria-hidden="true" className="size-3.5" />
+                    <span>目录</span>
+                  </Button>
+                  {curatedCount > 0 && activeBank !== 'curated' && (
+                    <button
+                      type="button"
+                      onClick={() => onChangeBank('curated')}
+                      title="由全面版核心考点去重浓缩 + 综合题合并而成，适合考前极速过一遍"
+                      className={cn(
+                        'inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 text-[11px] font-medium text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300',
+                        FOCUS_RING,
+                      )}
+                    >
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+                      <span>新·精选{curatedCount}题</span>
+                    </button>
+                  )}
+                </div>
                 <span className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">
                   {currentInfo.chapter.title} · {currentInfo.section.title}
                 </span>
@@ -544,6 +562,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
               onToggleDedupe={onToggleDedupe}
               rawAllCount={rawAllCount}
               dedupedAllCount={dedupedAllCount}
+              curatedCount={curatedCount}
               questionsBySection={questionsBySection}
               records={records}
               selectedSectionId={currentInfo.section.id}
@@ -569,6 +588,7 @@ export const StudyModule: React.FC<StudyModuleProps> = React.memo(
                     onToggleDedupe={onToggleDedupe}
                     rawAllCount={rawAllCount}
                     dedupedAllCount={dedupedAllCount}
+                    curatedCount={curatedCount}
                     questionsBySection={questionsBySection}
                     records={records}
                     selectedSectionId={currentInfo.section.id}

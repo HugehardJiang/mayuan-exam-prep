@@ -11,7 +11,7 @@ export const MOCK_MULTIPLE_TARGET = 10;
 export const MOCK_DURATION_SECONDS = 30 * 60; // 30:00
 export const SINGLE_PACE_LIMIT_SECONDS = 24;
 
-export type MockExamSource = '1jikao' | '103' | 'all_dedup';
+export type MockExamSource = '1jikao' | 'curated' | '103' | 'all_dedup';
 
 export function shuffleArray<T>(items: readonly T[], rng: () => number = Math.random): T[] {
   const arr = [...items];
@@ -86,7 +86,15 @@ const BANK_PRIORITY: Record<string, number> = {
   '1000': 2,
 };
 
-export function selectMockPool(questions: readonly Question[], source: MockExamSource): Question[] {
+export function selectMockPool(
+  questions: readonly Question[],
+  source: MockExamSource,
+  curatedQuestions?: readonly Question[],
+): Question[] {
+  if (source === 'curated') {
+    const pool = curatedQuestions ?? [];
+    return pool.filter((q) => q.type === 'single' || q.type === 'multiple');
+  }
   if (source === '1jikao' || source === '103') {
     return questions.filter(
       (q) => q.bankId === source && (q.type === 'single' || q.type === 'multiple'),
@@ -124,8 +132,9 @@ export function generateMockExam(
   bank: Pick<QuestionBank, 'chapters' | 'questions'>,
   source: MockExamSource = '1jikao',
   rng: () => number = Math.random,
+  curatedQuestions?: readonly Question[],
 ): GeneratedMockExam {
-  const pool = selectMockPool(bank.questions, source);
+  const pool = selectMockPool(bank.questions, source, curatedQuestions);
   const singlesByChapter = new Map<string, Question[]>();
   const multiplesByChapter = new Map<string, Question[]>();
 

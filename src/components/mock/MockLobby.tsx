@@ -1,22 +1,15 @@
 import { Play } from 'lucide-react';
 import React from 'react';
-import { enterStyle } from '../../lib/motion';
+import { FOCUS_RING, enterStyle } from '../../lib/motion';
+import { cn } from '../../lib/utils';
 import type { MockExamRecord } from '../../types';
 import type { MockExamSource } from '../../utils/examGenerator';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  SmoothTabs,
-  StatusPill,
-} from '../bui';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, StatusPill } from '../bui';
 import { MOCK_SOURCE_OPTIONS, formatCountdown } from './mockConstants';
 
 interface MockLobbyProps {
   examSource: MockExamSource;
+  curatedCount?: number;
   examHistory: MockExamRecord[];
   onChangeSource: (src: MockExamSource) => void;
   onStartExam: () => void;
@@ -25,19 +18,15 @@ interface MockLobbyProps {
 
 export const MockLobby: React.FC<MockLobbyProps> = ({
   examSource,
+  curatedCount = 0,
   examHistory,
   onChangeSource,
   onStartExam,
   onOpenHistory,
 }) => {
-  const sourceItems = MOCK_SOURCE_OPTIONS.map((opt) => ({
-    id: opt.id,
-    title: opt.label,
-  }));
-
   return (
     <div className="mx-auto max-w-2xl space-y-5 px-3 py-6 sm:px-6 sm:py-10">
-      <Card radius="3xl" className="bui-enter p-6 text-center sm:p-8" style={enterStyle(0)}>
+      <Card radius="3xl" className="bui-enter p-4 text-center sm:p-8" style={enterStyle(0)}>
         <div className="flex justify-center">
           <StatusPill tone="neutral" dot>
             全真机考仿真 · 30 分钟
@@ -73,14 +62,47 @@ export const MockLobby: React.FC<MockLobbyProps> = ({
           </div>
         </div>
 
-        <div className="mt-6 flex justify-center">
-          <SmoothTabs
-            items={sourceItems}
-            value={examSource}
-            onChange={(id) => onChangeSource(id as MockExamSource)}
-            label="模考抽卷来源"
-            tablistClassName="flex-wrap justify-center"
-          />
+        <div
+          role="radiogroup"
+          aria-label="模考抽卷来源"
+          className="mx-auto mt-6 grid max-w-lg grid-cols-2 gap-2"
+        >
+          {MOCK_SOURCE_OPTIONS.map((opt) => {
+            const active = examSource === opt.id;
+            const disabled = opt.id === 'curated' && curatedCount === 0;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={disabled}
+                onClick={() => onChangeSource(opt.id)}
+                className={cn(
+                  'flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 sm:px-3.5 sm:text-[13px]',
+                  active
+                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                    : 'border-zinc-200 bg-zinc-50/80 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800',
+                  disabled && 'cursor-not-allowed opacity-50',
+                  FOCUS_RING,
+                )}
+              >
+                <span className="truncate">{opt.label}</span>
+                {opt.badge && (
+                  <span
+                    className={cn(
+                      'shrink-0 rounded-full px-1.5 py-0.2 text-[10px] font-semibold',
+                      active
+                        ? 'bg-emerald-500 text-white dark:bg-emerald-600 dark:text-white'
+                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+                    )}
+                  >
+                    {opt.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         <div className="mt-7">

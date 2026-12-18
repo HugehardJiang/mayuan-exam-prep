@@ -208,7 +208,7 @@ export function saveLastSection(sectionId: string): void {
 export function loadActiveBank(fallback: BankFilter = 'all'): BankFilter {
   try {
     const val = localStorage.getItem(STORAGE_KEYS.ACTIVE_BANK);
-    if (val === 'all' || val === '1jikao' || val === '103' || val === '1000') {
+    if (val === 'all' || val === 'curated' || val === '1jikao' || val === '103' || val === '1000') {
       return val;
     }
   } catch {

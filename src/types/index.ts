@@ -1,6 +1,6 @@
 import type { VaultBankId } from './vault';
 
-export type BankId = '1jikao' | '103' | '1000';
+export type BankId = '1jikao' | '103' | '1000' | 'curated';
 export type AnyBankId = BankId | VaultBankId;
 export type BankFilter = 'all' | BankId;
 export type QuestionType = 'judge' | 'single' | 'multiple';

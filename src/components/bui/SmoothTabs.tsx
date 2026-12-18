@@ -72,6 +72,8 @@ function indicatorRect(rects: TabRect[], progress: number): TabRect | null {
   const a = rects[i];
   const b = rects[Math.min(i + 1, last)];
   const t = p - i;
+  const top = lerp(a.top, b.top, t);
+  const height = lerp(a.height, b.height, t);
   let left = lerp(a.left, b.left, t);
   let width = lerp(a.width, b.width, t);
   const over = progress < 0 ? -progress : progress - last;
@@ -80,7 +82,7 @@ function indicatorRect(rects: TabRect[], progress: number): TabRect | null {
     width -= squash;
     if (progress > last) left += squash;
   }
-  return { left, width, top: a.top, height: a.height };
+  return { left, width, top, height };
 }
 
 function rubberBand(raw: number, last: number): number {
@@ -384,6 +386,7 @@ export function SmoothTabs({
           aria-hidden="true"
           className={cn(
             'pointer-events-none absolute inset-0 flex p-1 will-change-[clip-path]',
+            tablistClassName,
             activeColor,
           )}
           ref={overlayRef}

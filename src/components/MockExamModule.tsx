@@ -40,6 +40,7 @@ import { MOCK_SOURCE_OPTIONS, formatCountdown } from './mock/mockConstants';
 interface MockExamModuleProps {
   chapters: ChapterMeta[];
   questions: Question[];
+  curatedQuestions?: Question[];
   examHistory: MockExamRecord[];
   soundEnabled: boolean;
   onCelebrate: () => void;
@@ -53,6 +54,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
   ({
     chapters,
     questions,
+    curatedQuestions,
     examHistory,
     soundEnabled,
     onCelebrate,
@@ -74,7 +76,15 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
     const [activeReport, setActiveReport] = useState<MockExamRecord | null>(null);
     const [reportQuestions, setReportQuestions] = useState<Question[]>([]);
 
-    const questionMap = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
+    const questionMap = useMemo(() => {
+      const map = new Map(questions.map((q) => [q.id, q]));
+      if (curatedQuestions) {
+        for (const q of curatedQuestions) {
+          if (!map.has(q.id)) map.set(q.id, q);
+        }
+      }
+      return map;
+    }, [questions, curatedQuestions]);
 
     const latestStateRef = useRef({
       examQuestions,
@@ -246,7 +256,12 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
     }, [phase, currentIndex, finalizeExam]);
 
     const startNewExam = () => {
-      const generated = generateMockExam({ chapters, questions }, examSource);
+      const generated = generateMockExam(
+        { chapters, questions },
+        examSource,
+        Math.random,
+        curatedQuestions,
+      );
       timeSpentMsRef.current = {};
       optionChangedCountRef.current = {};
       tabHiddenRef.current = {};
@@ -338,6 +353,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
       return (
         <MockLobby
           examSource={examSource}
+          curatedCount={curatedQuestions?.length ?? 0}
           examHistory={examHistory}
           onChangeSource={setExamSource}
           onStartExam={startNewExam}

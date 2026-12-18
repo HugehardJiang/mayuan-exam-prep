@@ -1,5 +1,6 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import curatedBankRaw from './data/curated_bank.json';
 import bundledQuestionsRaw from './data/questions.json';
 import vaultEncRaw from './data/vault.enc.json';
 import { EASE_OUT } from './lib/motion';
@@ -104,6 +105,11 @@ import { useConfigureFocusTools } from './hooks/useFocusTools';
 import { prefersReducedMotion } from './lib/motion';
 
 const questionBank = bundledQuestionsRaw as QuestionBank;
+const curatedBankPayload = curatedBankRaw as {
+  meta: { totalCount: number };
+  selectedIds: string[];
+  synthesizedQuestions: Question[];
+};
 const vaultEnvelope = vaultEncRaw as VaultEnvelope;
 const GOAL_CYCLE = [20, 30, 50, 80] as const;
 const FONT_SCALE_CYCLE: FontScale[] = ['normal', 'large', 'xlarge'];
@@ -443,17 +449,52 @@ export default function App() {
 
   const dedupedAllQuestions = useMemo(() => dedupeStudyQuestions(questionBank.questions), []);
 
+  const curatedQuestions = useMemo(() => {
+    const byId = new Map(dedupedAllQuestions.map((q) => [q.id, q]));
+    const groupedSelected = new Map<string, Question[]>();
+    for (const id of curatedBankPayload.selectedIds) {
+      const q = byId.get(id);
+      if (!q) continue;
+      const list = groupedSelected.get(q.sectionId);
+      if (list) list.push(q);
+      else groupedSelected.set(q.sectionId, [q]);
+    }
+    const groupedSyn = new Map<string, Question[]>();
+    for (const sq of curatedBankPayload.synthesizedQuestions) {
+      const list = groupedSyn.get(sq.sectionId);
+      if (list) list.push(sq);
+      else groupedSyn.set(sq.sectionId, [sq]);
+    }
+    const ordered: Question[] = [];
+    for (const ch of questionBank.chapters) {
+      for (const sec of ch.sections) {
+        ordered.push(...(groupedSelected.get(sec.id) ?? []));
+        ordered.push(...(groupedSyn.get(sec.id) ?? []));
+      }
+    }
+    return ordered;
+  }, [dedupedAllQuestions]);
+
   const studyQuestions = useMemo(() => {
+    if (activeBank === 'curated') {
+      return curatedQuestions;
+    }
     if (activeBank === 'all') {
       return dedupeEnabled ? dedupedAllQuestions : questionBank.questions;
     }
     return questionBank.questions.filter((q) => q.bankId === activeBank);
-  }, [activeBank, dedupeEnabled, dedupedAllQuestions]);
+  }, [activeBank, dedupeEnabled, dedupedAllQuestions, curatedQuestions]);
 
-  const handleChangeBank = useCallback((bank: BankFilter) => {
-    setActiveBank(bank);
-    saveActiveBank(bank);
-  }, []);
+  const handleChangeBank = useCallback(
+    (bank: BankFilter) => {
+      setActiveBank(bank);
+      saveActiveBank(bank);
+      if (bank === 'curated') {
+        notify(`已切换至「集大成精选库」（共 ${curatedQuestions.length} 题 · 考前极速浓缩）`);
+      }
+    },
+    [curatedQuestions.length, notify],
+  );
 
   const handleToggleDedupe = useCallback(() => {
     setDedupeEnabled((prev) => {
@@ -1224,6 +1265,7 @@ export default function App() {
                     onToggleDedupe={handleToggleDedupe}
                     rawAllCount={questionBank.questions.length}
                     dedupedAllCount={dedupedAllQuestions.length}
+                    curatedCount={curatedQuestions.length}
                     questions={studyQuestions}
                     allQuestions={dedupedAllQuestions}
                     notesMap={mergedNotes}
@@ -1268,6 +1310,7 @@ export default function App() {
                   <MockExamModule
                     chapters={questionBank.chapters}
                     questions={questionBank.questions}
+                    curatedQuestions={curatedQuestions}
                     examHistory={examHistory}
                     soundEnabled={soundEnabled}
                     onCelebrate={triggerCelebrate}

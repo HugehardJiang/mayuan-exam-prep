@@ -116,19 +116,19 @@ export const Header: React.FC<HeaderProps> = React.memo(
 
     return (
       <header className="sticky top-0 z-30 border-b border-black/[0.13] bg-white/85 backdrop-blur-md dark:border-white/[0.14] dark:bg-zinc-950/85">
-        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center">
+        <div className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-6 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:items-center">
           {/* Left: Logo + App Title + Exam Countdown Pill */}
-          <div className="flex min-w-0 items-center gap-2 lg:justify-self-start">
+          <div className="flex min-w-0 items-center gap-2 xl:justify-self-start">
             <button
               type="button"
               onClick={handleLogoTap}
               aria-label="马原备考通"
-              className="flex min-w-0 touch-manipulation select-none items-center gap-2 bg-transparent py-1 pr-1 text-left cursor-default focus:outline-none"
+              className="flex shrink-0 cursor-default touch-manipulation select-none items-center gap-2 whitespace-nowrap bg-transparent py-1 pr-1 text-left focus:outline-none"
             >
               <span className="inline-flex shrink-0">
                 <BuugooLogo size={24} />
               </span>
-              <span className="truncate text-[15px] leading-none font-semibold tracking-tight text-zinc-950 dark:text-white">
+              <span className="truncate whitespace-nowrap text-[15px] leading-none font-semibold tracking-tight text-zinc-950 dark:text-white">
                 马原备考通
               </span>
             </button>
@@ -154,7 +154,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
                 onClick={() => setEditingDate(true)}
                 title="点击修改机考日期"
                 className={cn(
-                  'hidden shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 tabular-nums transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 lg:inline-flex dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                  'hidden shrink-0 whitespace-nowrap rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 tabular-nums transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 lg:inline-flex dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
                   FOCUS_RING,
                 )}
               >
@@ -164,7 +164,7 @@ export const Header: React.FC<HeaderProps> = React.memo(
           </div>
 
           {/* Center (Desktop): BUI SmoothTabs Primary Navigation */}
-          <nav aria-label="主导航" className="hidden md:flex lg:justify-self-center">
+          <nav aria-label="主导航" className="hidden shrink-0 md:flex xl:justify-self-center">
             <SmoothTabs
               items={navItems}
               value={activeTab}
@@ -174,20 +174,20 @@ export const Header: React.FC<HeaderProps> = React.memo(
           </nav>
 
           {/* Right: ⌘K Search + Narrow Tools + Radar + Backup + Sound + ThemeSwitch */}
-          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5 lg:justify-self-end">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5 xl:justify-self-end">
             <button
               type="button"
               onClick={onOpenSearchModal}
               aria-label="全局搜题"
               title="全局搜题 (⌘K / Ctrl+K)"
               className={cn(
-                'inline-flex size-8 items-center justify-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-0 text-xs text-zinc-600 transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 sm:w-auto sm:px-2.5 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                'inline-flex size-8 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-zinc-200 bg-zinc-50 px-0 text-xs text-zinc-600 transition-colors duration-150 ease-out hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 lg:w-auto lg:px-2.5 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
                 FOCUS_RING,
               )}
             >
-              <Search aria-hidden="true" className="size-3.5" />
-              <span className="hidden sm:inline">搜题</span>
-              <kbd className="bui-mono hidden rounded border border-zinc-200 bg-white px-1 py-0.2 text-[10px] font-medium text-zinc-500 sm:inline-block dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400">
+              <Search aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="hidden whitespace-nowrap lg:inline">搜题</span>
+              <kbd className="bui-mono hidden rounded border border-zinc-200 bg-white px-1 py-0.2 text-[10px] font-medium text-zinc-500 lg:inline-block dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400">
                 ⌘K
               </kbd>
             </button>
@@ -202,15 +202,15 @@ export const Header: React.FC<HeaderProps> = React.memo(
               aria-label="打开学习雷达"
               title="学习雷达"
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
+                'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-2 text-xs font-medium transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
                 radarOpen
                   ? 'bg-zinc-100 text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50'
                   : 'text-zinc-600 dark:text-zinc-400',
                 FOCUS_RING,
               )}
             >
-              <PanelRightOpen aria-hidden="true" className="size-4" />
-              <span className="hidden xl:inline">学习雷达</span>
+              <PanelRightOpen aria-hidden="true" className="size-4 shrink-0" />
+              <span className="hidden whitespace-nowrap min-[1360px]:inline">学习雷达</span>
               {radarSessionAccuracy !== null && radarSessionAccuracy !== undefined && (
                 <span className="hidden rounded-full bg-zinc-100 px-1.5 py-0.2 text-[10px] font-semibold text-[#5b7a4a] tabular-nums sm:inline dark:bg-zinc-900 dark:text-[#7fa36b]">
                   {radarSessionAccuracy}%
@@ -224,12 +224,12 @@ export const Header: React.FC<HeaderProps> = React.memo(
               aria-label="备份与设置"
               title="备份与笔记设置"
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-zinc-600 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 sm:px-2.5 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
+                'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-2 text-xs font-medium text-zinc-600 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-950 sm:px-2.5 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50',
                 FOCUS_RING,
               )}
             >
-              <Database aria-hidden="true" className="size-3.5" />
-              <span className="hidden xl:inline">备份与设置</span>
+              <Database aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="hidden whitespace-nowrap min-[1360px]:inline">备份与设置</span>
             </button>
 
             <button

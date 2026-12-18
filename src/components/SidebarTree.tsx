@@ -15,6 +15,7 @@ interface SidebarTreeProps {
   onToggleDedupe?: () => void;
   rawAllCount?: number;
   dedupedAllCount?: number;
+  curatedCount?: number;
   questionsBySection: Map<string, Question[]>;
   records: Record<string, QuestionRecord>;
   selectedSectionId: string;
@@ -61,6 +62,7 @@ export const SidebarTree: React.FC<SidebarTreeProps> = React.memo(
     onToggleDedupe,
     rawAllCount,
     dedupedAllCount,
+    curatedCount = 0,
     questionsBySection,
     records,
     selectedSectionId,
@@ -161,11 +163,27 @@ export const SidebarTree: React.FC<SidebarTreeProps> = React.memo(
         >
           {/* Header & Bank Selector */}
           <div className="relative space-y-2.5 p-3">
-            <div className="flex items-center justify-between px-0.5 text-xs">
-              <span className="font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                章节目录
-              </span>
-              <span className="tabular-nums text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between gap-2 px-0.5 text-xs">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                  章节目录
+                </span>
+                {curatedCount > 0 && activeBank !== 'curated' && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeBank('curated')}
+                    title="由全面版核心考点去重浓缩 + 综合题合并而成，适合考前极速过一遍"
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 text-[10px] font-medium text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:border-emerald-800',
+                      FOCUS_RING_INSET,
+                    )}
+                  >
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+                    <span>新·精选{curatedCount}题</span>
+                  </button>
+                )}
+              </div>
+              <span className="shrink-0 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                 {totals.attempted}/{totals.total}
               </span>
             </div>
@@ -183,6 +201,9 @@ export const SidebarTree: React.FC<SidebarTreeProps> = React.memo(
               <option value="all">
                 全部三套 ({dedupeEnabled && dedupedAllCount ? dedupedAllCount : allTotal}题)
               </option>
+              {curatedCount > 0 && (
+                <option value="curated">集大成精选库 ({curatedCount}题 · 考前极速)</option>
+              )}
               {banks.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} ({b.totalCount}题)

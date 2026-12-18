@@ -1,7 +1,8 @@
 import type { MockExamSource } from '../../utils/examGenerator';
 
-export const MOCK_SOURCE_OPTIONS: { id: MockExamSource; label: string }[] = [
+export const MOCK_SOURCE_OPTIONS: { id: MockExamSource; label: string; badge?: string }[] = [
   { id: '1jikao', label: '1机考核心库 (推荐)' },
+  { id: 'curated', label: '集大成精选库', badge: '新' },
   { id: 'all_dedup', label: '三套合并去重' },
   { id: '103', label: '103综合库' },
 ];

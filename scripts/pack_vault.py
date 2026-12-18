@@ -118,10 +118,15 @@ def aes256_ctr_crypt(key: bytes, iv: bytes, data: bytes) -> bytes:
     return bytes(out)
 
 
-def encrypt_vault_payload(payload: dict, passcode: str, iterations: int = 100_000) -> dict:
+def encrypt_vault_payload(
+    payload: dict,
+    passcode: str,
+    iterations: int = 100_000,
+    salt_bytes: bytes | None = None,
+) -> dict:
     raw_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     compressed = gzip.compress(raw_json, compresslevel=9, mtime=0)
-    salt = secrets.token_bytes(16)
+    salt = salt_bytes if salt_bytes is not None else secrets.token_bytes(16)
     iv = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac("sha256", passcode.encode("utf-8"), salt, iterations, dklen=64)
     enc_key, mac_key = dk[:32], dk[32:]
@@ -860,6 +865,11 @@ def main() -> int:
     )
     parser.add_argument("--passcode", default=None, help="Vault unlock passcode (or set VAULT_PASSCODE)")
     parser.add_argument("--iter", type=int, default=100_000, help="PBKDF2-SHA256 iteration count")
+    parser.add_argument(
+        "--keep-salt",
+        action="store_true",
+        help="Reuse existing salt from --out if present so previously unlocked clients remain unlocked",
+    )
     args = parser.parse_args()
 
     passcode = args.passcode or os.environ.get("VAULT_PASSCODE", "")
@@ -932,8 +942,22 @@ def main() -> int:
         "sprintQuestions": sprint_questions,
     }
 
-    envelope = encrypt_vault_payload(payload, passcode, iterations=args.iter)
     out_path = Path(args.out)
+    existing_salt: bytes | None = None
+    if args.keep_salt and out_path.is_file():
+        try:
+            old_env = json.loads(out_path.read_text(encoding="utf-8"))
+            if old_env.get("salt") and int(old_env.get("iter", 0)) == args.iter:
+                existing_salt = base64.b64decode(old_env["salt"])
+        except Exception:
+            existing_salt = None
+
+    envelope = encrypt_vault_payload(
+        payload,
+        passcode,
+        iterations=args.iter,
+        salt_bytes=existing_salt,
+    )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(envelope, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import curatedBankRaw from '../../data/curated_bank.json';
 import bundledBankRaw from '../../data/questions.json';
-import type { MockExamItemResult, QuestionBank } from '../../types';
+import type { MockExamItemResult, Question, QuestionBank } from '../../types';
 import {
   apportionByWeight,
   buildChapterBreakdown,
@@ -12,6 +13,17 @@ import {
 } from '../examGenerator';
 
 const bank = bundledBankRaw as QuestionBank;
+const curatedBank = curatedBankRaw as unknown as {
+  selectedIds: string[];
+  synthesizedQuestions: Question[];
+};
+const curatedById = new Map(bank.questions.map((q) => [q.id, q]));
+const curatedQuestions: Question[] = [
+  ...curatedBank.selectedIds
+    .map((id) => curatedById.get(id))
+    .filter((q): q is Question => Boolean(q)),
+  ...curatedBank.synthesizedQuestions,
+];
 
 function createSeededRng(seed = 42): () => number {
   let s = seed >>> 0;
@@ -94,6 +106,24 @@ describe('generateMockExam', () => {
     const first = generateMockExam(bank, 'all_dedup', createSeededRng(999));
     const second = generateMockExam(bank, 'all_dedup', createSeededRng(999));
     expect(first.questions.map((q) => q.id)).toEqual(second.questions.map((q) => q.id));
+  });
+
+  it('generates 50 single + 10 multiple with zero duplicates for curated bank', () => {
+    const exam = generateMockExam(bank, 'curated', createSeededRng(54321), curatedQuestions);
+    expect(exam.questions).toHaveLength(60);
+
+    const singles = exam.questions.slice(0, 50);
+    const multiples = exam.questions.slice(50);
+    expect(singles.every((q) => q.type === 'single')).toBe(true);
+    expect(multiples.every((q) => q.type === 'multiple')).toBe(true);
+
+    const ids = new Set(exam.questions.map((q) => q.id));
+    expect(ids.size).toBe(60);
+
+    const stemKeys = new Set(
+      exam.questions.map((q) => `${q.type}:${normalizeStemForDedup(q.stem)}`),
+    );
+    expect(stemKeys.size).toBe(60);
   });
 });
 
