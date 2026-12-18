@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Generate the public curated high-efficiency question bank (`curated_bank.json`)
-aligned with the comprehensive study outline, plus its text-free telemetry catalog.
+aligned with the textbook core knowledge rubric, plus its text-free telemetry catalog.
 
 Reads:
   - src/data/questions.json
   - src/data/knowledge_notes.json
-  - Local reference zip (全面版.pdf only as an alignment/weight rubric; NO private
-    text, gray commentary, or passcodes are emitted into public outputs).
+  - Optional external rubric archive (if supplied via --zip; NO external text or
+    commentary is emitted into public outputs).
 
 Writes:
   - src/data/curated_bank.json
@@ -24,8 +24,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-
-import pack_vault as pv  # noqa: E402
 
 PUNCT_RE = re.compile(r"[^\w\u4e00-\u9fff]+")
 BANK_PRIORITY = {"1jikao": 0, "103": 1, "1000": 2}
@@ -104,7 +102,7 @@ def question_focus_text(q: dict) -> str:
 
 
 def build_synthesized_questions(notes_data: dict) -> list[dict]:
-    """Build 28 high-density cross-point & anti-confusion synthesis questions
+    """Build 54 high-density cross-point & anti-confusion synthesis questions
     consolidating scattered micro-facts into one focused master-review pass."""
     secs = notes_data["sections"]
     valid_pids = {sid: {p["id"] for p in s["points"]} for sid, s in secs.items()}
@@ -657,6 +655,501 @@ def build_synthesized_questions(notes_data: dict) -> list[dict]:
             "notePointIds": ["ch7-s1-p1", "ch7-s1-p2"],
             "explanation": "一题覆盖第七章最核心全貌：科学方法论（从剖析旧世界入手、只讲大方向不画空想细节）+ 三大基本特征（物质按需分配、社会和谐+国家消亡、人的自由全面发展）。",
         },
+        # --- Enriched syllabus coverage: curated-syn-029 .. 054 ---
+        {
+            "id": "curated-syn-029",
+            "chapterId": "ch0",
+            "chapterTitle": "导论",
+            "sectionId": "ch0-s1",
+            "sectionTitle": "马克思主义是关于无产阶级和人类解放的科学",
+            "type": "multiple",
+            "stem": "自觉学习和运用马克思主义，需要重点掌握贯穿其中的基本方法，下列属于马克思主义基本方法的有（ ）。",
+            "options": [
+                {"key": "A", "text": "实事求是的方法、辩证分析的方法"},
+                {"key": "B", "text": "社会基本矛盾和主要矛盾的分析方法"},
+                {"key": "C", "text": "历史分析的方法、阶级分析的方法和群众路线的方法"},
+                {"key": "D", "text": "超越一切时代历史条件的概念先验演绎法"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 马克思主义基本方法",
+            "notePointIds": ["ch0-s1-p4", "ch0-s1-p1"],
+            "explanation": "导论明确指出马克思主义的基本方法主要包括实事求是、辩证分析、社会基本矛盾和主要矛盾分析、历史分析、阶级分析及群众路线的方法；D项脱离客观实践与历史条件，属于唯心主义先验思辨。",
+        },
+        {
+            "id": "curated-syn-030",
+            "chapterId": "ch0",
+            "chapterTitle": "导论",
+            "sectionId": "ch0-s1",
+            "sectionTitle": "马克思主义是关于无产阶级和人类解放的科学",
+            "type": "multiple",
+            "stem": "马克思主义的创立既吸收了 19 世纪自然科学重大成果，又批判继承了人类优秀思想成果，下列对应准确的包括（ ）。",
+            "options": [
+                {"key": "A", "text": "三大自然科学基础：细胞学说、能量守恒与转化定律、生物进化论"},
+                {"key": "B", "text": "德国古典哲学：批判吸收费尔巴哈唯物论基本内核与黑格尔辩证法合理内核"},
+                {"key": "C", "text": "英国古典政治经济学与英法空想社会主义：亚当·斯密、大卫·李嘉图及圣西门、傅里叶、欧文"},
+                {"key": "D", "text": "直接全盘照搬黑格尔的客观唯心主义体系和费尔巴哈的半截子唯物主义"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 科学基础与批判继承",
+            "notePointIds": ["ch0-s1-p2", "ch0-s1-p7"],
+            "explanation": "19 世纪三大科学发现提供自然科学前提，马恩批判吸收（而非照搬）德古哲学、英古经济学（斯密、李嘉图劳动价值论）和法英空想社会主义（圣西门、傅里叶、欧文）合理成分，创立新世界观。",
+        },
+        {
+            "id": "curated-syn-031",
+            "chapterId": "ch0",
+            "chapterTitle": "导论",
+            "sectionId": "ch0-s1",
+            "sectionTitle": "马克思主义是关于无产阶级和人类解放的科学",
+            "type": "multiple",
+            "stem": "尽管世界和时代发生了深刻变化，马克思主义依然闪耀着真理光芒。下列准确概括马克思主义“当代价值”的有（ ）。",
+            "options": [
+                {"key": "A", "text": "它是观察当代世界变化的认识工具"},
+                {"key": "B", "text": "它是指引当代中国发展的行动指南"},
+                {"key": "C", "text": "它是引领人类社会进步的科学真理"},
+                {"key": "D", "text": "它是取代一切具体自然科学学科检验标准的终极百科全书"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 当代价值",
+            "notePointIds": ["ch0-s1-p9", "ch0-s1-p3"],
+            "explanation": "教材概括马克思主义当代价值包括认识工具、行动指南、科学真理三个维度；马克思主义提供世界观方法论指导，不能代替具体科学本身的研究与实验（D 错）。",
+        },
+        {
+            "id": "curated-syn-032",
+            "chapterId": "ch1",
+            "chapterTitle": "第一章",
+            "sectionId": "ch1-s1",
+            "sectionTitle": "第一节 世界的多样性与物质统一性",
+            "type": "multiple",
+            "stem": "马克思主义不仅认为自然界是物质的，还论证了人类社会的物质性，以下能科学说明“人类社会具有物质性”和正确发挥主观能动性条件的有（ ）。",
+            "options": [
+                {"key": "A", "text": "人类社会是自然界长期发展的产物，依然依赖和受制于自然界规律"},
+                {"key": "B", "text": "人类获取生活资料的实践活动是以物质力量改造物质对象的客观活动"},
+                {"key": "C", "text": "物质资料的生产方式（生产力与生产关系总和）构成了人类社会存在和发展的基础"},
+                {"key": "D", "text": "只要观念和意志足够坚定，就可以不依赖一定物质条件和手段改造世界"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 人类社会物质性与实践条件",
+            "notePointIds": ["ch1-s1-p5", "ch1-s1-p12"],
+            "explanation": "人类社会的物质性体现为自然前提、物质实践和物质资料生产方式基础；正确发挥主观能动性必须尊重客观规律、通过社会实践，并依赖于一定的物质条件和物质手段（D 错）。",
+        },
+        {
+            "id": "curated-syn-033",
+            "chapterId": "ch1",
+            "chapterTitle": "第一章",
+            "sectionId": "ch1-s2",
+            "sectionTitle": "第二节 事物的普遍联系和变化发展",
+            "type": "multiple",
+            "stem": "深入把握事物的质、量、度规定性以及量变质变规律的复杂性，下列理解准确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "质是一事物区别于其他事物的内在规定性；量是可以用规模、速度等数量关系表示的规定性"},
+                {"key": "B", "text": "度是保持事物质稳定性的数量界限，度两端极限叫关节点或临界点"},
+                {"key": "C", "text": "量变和质变相互渗透：在总的量变过程包含部分质变，在质变过程也包含量的扩张与收缩"},
+                {"key": "D", "text": "凡是发生事物场所变更或数量小幅增减，就一定意味着根本性质的改变"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 质、量、度与量变质变复杂性",
+            "notePointIds": ["ch1-s2-p4", "ch1-s2-p7"],
+            "explanation": "量变是数量增减和组成要素排列次序变动，在“度”的范围内并不改变事物根本性质；只有超出关节点才能实现质变，且量变质变呈现出渐进性与飞跃性相统一的复杂形态。",
+        },
+        {
+            "id": "curated-syn-034",
+            "chapterId": "ch1",
+            "chapterTitle": "第一章",
+            "sectionId": "ch1-s2",
+            "sectionTitle": "第二节 事物的普遍联系和变化发展",
+            "type": "single",
+            "stem": "把握唯物辩证法否定之否定规律与“可能性和现实性”范畴时，下列判断完全符合教材原理的是（ ）。",
+            "options": [
+                {"key": "A", "text": "事物发展表现出的“回复性”意味着原封不动回到起点，陷入简单循环"},
+                {"key": "B", "text": "现实性是指已经产生出来的有内在根据的、合乎必然性的存在；可能性和现实性相互依存、相互转化"},
+                {"key": "C", "text": "没有现实也能孤立存在脱离现实条件的纯粹抽象可能"},
+                {"key": "D", "text": "否定是外在力量一次完成的彻底销毁，不存在中间阶段倒退或曲折"},
+            ],
+            "answer": ["B"],
+            "subTopic": "考点精炼 · 回复性曲折性与可能现实范畴",
+            "notePointIds": ["ch1-s2-p8", "ch1-s2-p11"],
+            "explanation": "否定之否定的“回复性”是高一级基础上的螺旋式上升而非简单循环（A 错）；没有现实就没有可能，反之亦然，区别现实可能与抽象可能重在看现实依据是否充分（C 错）。",
+        },
+        {
+            "id": "curated-syn-035",
+            "chapterId": "ch1",
+            "chapterTitle": "第一章",
+            "sectionId": "ch1-s3",
+            "sectionTitle": "第三节 唯物辩证法是认识世界和改造世界的根本方法",
+            "type": "multiple",
+            "stem": "唯物辩证法既是世界观又是科学的认识方法。下列属于教材系统阐述的“辩证思维基本方法”的有（ ）。",
+            "options": [
+                {"key": "A", "text": "归纳与演绎相统一（从个别到一般，再从一般到个别）"},
+                {"key": "B", "text": "分析与综合相统一（分解要素与整合全体）"},
+                {"key": "C", "text": "抽象与具体相统一（感性具体→思维抽象→思维具体）"},
+                {"key": "D", "text": "逻辑与历史相统一（逻辑进程反映并修正历史进程的必然规律）"},
+            ],
+            "answer": ["A", "B", "C", "D"],
+            "subTopic": "考点精炼 · 辩证思维四大基本方法",
+            "notePointIds": ["ch1-s3-p2", "ch1-s3-p5"],
+            "explanation": "辩证思维方法体系正由归纳与演绎、分析与综合、抽象与具体（含两次飞跃区分“感性具体”与“思维具体”）、逻辑与历史相统一四大方法构成，是提升五大现代思维能力的工具基础。",
+        },
+        {
+            "id": "curated-syn-036",
+            "chapterId": "ch2",
+            "chapterTitle": "第二章",
+            "sectionId": "ch2-s1",
+            "sectionTitle": "第一节 实践与认识",
+            "type": "multiple",
+            "stem": "实践活动是以改造客观世界为目的、主体与客体通过中介相互作用的过程，下列关于实践主体、客体与中介的表述正确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "实践主体是具有思维能力、从事社会实践和认识活动的现实的人"},
+                {"key": "B", "text": "实践中介包括作为人肢体延长与体能放大的物质性工具系统，以及语言符号工具系统"},
+                {"key": "C", "text": "实践的基本形式包括物质生产实践、社会政治实践和科学文化实践（其中物质生产实践最基本）"},
+                {"key": "D", "text": "凡是宇宙中存在的所有自然物，不论是否进入实践范围都已经成为实践客体"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 实践要素结构与中介系统",
+            "notePointIds": ["ch2-s1-p5", "ch2-s1-p1"],
+            "explanation": "实践客体仅指实践活动所指向的客观事物——只有纳入主体实践和认识对象范围的客观存在才成为实践与认识的客体（排除 D）；实践中介分为物质工具系统和语言符号工具系统两类。",
+        },
+        {
+            "id": "curated-syn-037",
+            "chapterId": "ch2",
+            "chapterTitle": "第二章",
+            "sectionId": "ch2-s1",
+            "sectionTitle": "第一节 实践与认识",
+            "type": "single",
+            "stem": "在认识本质问题上存在着两条根本对立的认识路线，并且非理性因素也在认识过程中发挥不可忽视的作用。下列定位准确的选项是（ ）。",
+            "options": [
+                {"key": "A", "text": "唯物主义坚持“从思想和感觉到物”的反映论路线"},
+                {"key": "B", "text": "唯心主义坚持“从物到感觉和思想”的先验论路线"},
+                {"key": "C", "text": "唯物主义反映论坚持“从物到感觉和思想”；情感意志等非理性因素对认识起激活、驱动和控制作用"},
+                {"key": "D", "text": "情感意志等非理性因素只能干扰科学理性判断，毫无积极作用"},
+            ],
+            "answer": ["C"],
+            "subTopic": "考点精炼 · 两条认识路线与非理性因素",
+            "notePointIds": ["ch2-s1-p3", "ch2-s1-p8"],
+            "explanation": "两条路线切忌颠倒：唯物主义反映论=从物到感觉和思想；唯心主义先验论=从感觉和思想到物（认为认识头脑自生或上帝启示）。非理性因素虽不能脱离理性引导，但有激活、驱动和控制的积极作用。",
+        },
+        {
+            "id": "curated-syn-038",
+            "chapterId": "ch2",
+            "chapterTitle": "第二章",
+            "sectionId": "ch2-s2",
+            "sectionTitle": "第二节 真理与价值",
+            "type": "multiple",
+            "stem": "实践作为检验认识真理性的标准，既是确定的，又是不确定的。对这一辩证统一关系理解准确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "实践标准的确定性（绝对性）是指它是检验真理的唯一标准，归根结底能对一切认识作出最终检验"},
+                {"key": "B", "text": "实践标准的不确定性（相对性）是指一定历史阶段的具体实践总受具体条件制约，不能一次性全部完成检验"},
+                {"key": "C", "text": "实践检验真理是一个历史过程，应该把实践看作全部人类的、历史发展着的整个社会的实践"},
+                {"key": "D", "text": "因为实践具有不确定性，所以逻辑证明在最后阶段能够取代实践成为最高裁决标准"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 实践标准的确定性与不确定性",
+            "notePointIds": ["ch2-s2-p3", "ch2-s2-p8"],
+            "explanation": "逻辑证明是检验真理的补充工具而非最终标准（D 错）：逻辑证明所用前提与推理规则本身的真理性归根结底仍要由社会实践检验。",
+        },
+        {
+            "id": "curated-syn-039",
+            "chapterId": "ch2",
+            "chapterTitle": "第二章",
+            "sectionId": "ch2-s2",
+            "sectionTitle": "第二节 真理与价值",
+            "type": "multiple",
+            "stem": "关于哲学上的价值评价及其社会功能、以及新时代培育社会主义核心价值观，下列阐述正确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "科学的价值评价必须建立在对客体状况的正确认识和主体需要的正确认识基础之上"},
+                {"key": "B", "text": "价值评价在实践中起着激励、制约和导向三大重要功能"},
+                {"key": "C", "text": "价值观是对社会存在反映并决定评价标准；我国从国家、社会、个人三个层面凝练社会主义核心价值观"},
+                {"key": "D", "text": "价值评价纯粹取决于个人主观偏好，不存在客观的是非善恶衡量准绳"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 价值评价标准与核心价值观",
+            "notePointIds": ["ch2-s2-p4", "ch2-s2-p6"],
+            "explanation": "评价虽以主客体价值关系为内容，但绝非任意主观臆测——符合客观规律并与社会人民根本利益相一致才是正确评价标准；价值评价在实践中具有激励、制约和导向三大作用。",
+        },
+        {
+            "id": "curated-syn-040",
+            "chapterId": "ch3",
+            "chapterTitle": "第三章",
+            "sectionId": "ch3-s1",
+            "sectionTitle": "第一节 人类社会的存在与发展",
+            "type": "multiple",
+            "stem": "社会意识具有复杂的内部结构并发挥重要文化功能。关于社会意识的分类与文化作用，下列划分和判断正确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "按主体划分为个体意识和群体意识；按层次划分为社会心理和系统化的社会意识形式"},
+                {"key": "B", "text": "政治法律思想、道德、宗教等属于社会意识形态；自然科学、语言学和一部分社会科学属于非意识形态"},
+                {"key": "C", "text": "文化在社会发展中主要起到提供思想保证、精神动力、凝聚力量和智力支持的重要作用"},
+                {"key": "D", "text": "逻辑学、语言学和自然科学与社会意识形态一样，都随不同经济基础而直接具有鲜明阶级性"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 社会意识结构与文化功能",
+            "notePointIds": ["ch3-s1-p8", "ch3-s1-p2"],
+            "explanation": "社会意识形式划分为上层建筑意识形态和非上层建筑的科学/思维工具（自然科学、语言学、形式逻辑等通常没有阶级性，可直接服务于不同社会制度）。",
+        },
+        {
+            "id": "curated-syn-041",
+            "chapterId": "ch3",
+            "chapterTitle": "第三章",
+            "sectionId": "ch3-s1",
+            "sectionTitle": "第一节 人类社会的存在与发展",
+            "type": "multiple",
+            "stem": "梳理社会结构基本要素、国家制度形态与社会形态统一性，下列表述准确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "生产力的三个基本要素是劳动资料（劳动手段）、劳动对象和劳动者（其中劳动者是最活跃因素）"},
+                {"key": "B", "text": "国家本质上是一个阶级统治另一个阶级的工具"},
+                {"key": "C", "text": "国体指社会各阶级在国家中的地位；政体指统治阶级实现其阶级统治的具体组织形式（政权构成形式）"},
+                {"key": "D", "text": "社会形态是同生产力一定发展阶段相适应的经济基础与上层建筑的统一体，仅表现为单一经济形态"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 生产力要素、国体政体与社会形态",
+            "notePointIds": ["ch3-s1-p3", "ch3-s1-p9"],
+            "explanation": "国体决定政体、政体服从并体现国体；社会形态则是“社会经济形态、政治形态、意识形态三者历史的、具体的统一”（D 漏掉了政治形态和意识形态）。",
+        },
+        {
+            "id": "curated-syn-042",
+            "chapterId": "ch3",
+            "chapterTitle": "第三章",
+            "sectionId": "ch3-s3",
+            "sectionTitle": "第三节 人民群众在历史发展中的作用",
+            "type": "multiple",
+            "stem": "围绕群众史观与英雄史观的对立及无产阶级政党的群众路线，下列说法成立的有（ ）。",
+            "options": [
+                {"key": "A", "text": "唯物史观是群众史观，认为人民群众是历史的创造者；唯心史观是英雄史观，把历史归结为少数帝王将相活动"},
+                {"key": "B", "text": "群众观点基本内容包括：坚信人民群众自己解放自己、全心全意为人民服务、一切向人民负责、虚心向人民学习"},
+                {"key": "C", "text": "党的群众路线核心内容是一切为了群众，一切依靠群众，从群众中来，到群众中去"},
+                {"key": "D", "text": "人民群众历史作用的发挥不受任何社会历史条件（经济、政治、文化）的客观制约"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 群众史观、群众观点与群众路线",
+            "notePointIds": ["ch3-s3-p1", "ch3-s3-p3"],
+            "explanation": "注意区分两组概念：群众观点解决“为了谁、向谁学、信谁”（坚信自己解放自己等四条）；群众路线强调工作领导方法（一切为了/依靠群众，从群众中来到群众中去）。群众创造历史同样受既定历史条件制约（D 错）。",
+        },
+        {
+            "id": "curated-syn-043",
+            "chapterId": "ch4",
+            "chapterTitle": "第四章",
+            "sectionId": "ch4-s2",
+            "sectionTitle": "第二节 资本主义经济制度",
+            "type": "multiple",
+            "stem": "资本主义生产关系在封建社会内部孕育并通过资本原始积累加速确立，关于这一历史过程准确的描述有（ ）。",
+            "options": [
+                {"key": "A", "text": "资本主义生产关系产生的两条历史途径：从小商品经济分化出来、从商人和高利贷者转化而来"},
+                {"key": "B", "text": "资本原始积累是通过暴力使直接生产者与生产资料相分离、使货币财富迅速集中于少数人手中的过程"},
+                {"key": "C", "text": "资本原始积累的两大主要途径是用暴力手段剥夺农民土地（如英国圈地运动）和用暴力手段掠夺货币财富（殖民掠夺等）"},
+                {"key": "D", "text": "资本原始积累主要靠资本家自身节衣缩食积累剩余价值完成"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 资本主义起源与原始积累",
+            "notePointIds": ["ch4-s2-p5", "ch4-s2-p1"],
+            "explanation": "资本原始积累不是靠资本家勤俭储蓄（D 是资产阶级粉饰说教），而是血腥暴力分离劳动者与土地、掠夺美洲亚洲金银及奴隶贸易，发生于资本主义正式确立之前。",
+        },
+        {
+            "id": "curated-syn-044",
+            "chapterId": "ch4",
+            "chapterTitle": "第四章",
+            "sectionId": "ch4-s2",
+            "sectionTitle": "第二节 资本主义经济制度",
+            "type": "multiple",
+            "stem": "综合马克思关于资本积累决定因素与社会总资本再生产的分析，下列说法正确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "决定资本积累规模的主要因素包括剥削程度、劳动生产率高低、所用与所费资本差额以及资本家垫付资本大小"},
+                {"key": "B", "text": "社会总产品按实物最终用途分为第Ⅰ部类（生产资料部类）和第Ⅱ部类（消费资料部类）"},
+                {"key": "C", "text": "社会总产品按价值构成均由不变资本(c)、可变资本(v)和剩余价值(m)三部分构成"},
+                {"key": "D", "text": "社会资本再生产顺利实现的唯一条件就是只要第Ⅰ部类尽量生产足够多的消费资料即可"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 资本积累因素与社会总资本再生产",
+            "notePointIds": ["ch4-s2-p4", "ch4-s2-p8"],
+            "explanation": "马克思《资本论》第二卷两大部类划分与价值三分（c+v+m）揭示社会总资本再生产的核心问题是实物补偿与价值补偿双双实现、两大部类之间保持恰当比例关系，且生产资料生产客观上优先增长。",
+        },
+        {
+            "id": "curated-syn-045",
+            "chapterId": "ch4",
+            "chapterTitle": "第四章",
+            "sectionId": "ch4-s3",
+            "sectionTitle": "第三节 资本主义上层建筑",
+            "type": "multiple",
+            "stem": "全面把握资本主义国家职能和政治制度的阶级实质与结构，下列表述准确的包括（ ）。",
+            "options": [
+                {"key": "A", "text": "资本主义国家职能包括对内职能（政治统治职能与社会管理职能）和对外职能（国际交往与维护资产阶级国家利益）"},
+                {"key": "B", "text": "资本主义政治制度主要包含资本主义民主制度、法制制度、国家政权分权制衡组织形式与选举政党制度等"},
+                {"key": "C", "text": "资本主义分权制衡、普选制在形式上体现法治民主原则，实质上仍是资产阶级进行阶级统治、调节内部利益的工具"},
+                {"key": "D", "text": "资本主义选举制度和多党制已实现全体无产阶级和资产阶级平等共享国家最高统治权"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 资本主义国家职能与政治制度",
+            "notePointIds": ["ch4-s3-p1", "ch4-s3-p3"],
+            "explanation": "资产阶级政权在历史上有打破封建专制的进步性，并建立分权制衡和议会竞选规则，但由于生产资料私有制与金钱政治制约，其根本阶级实质仍是少数资产阶级统治广大劳动人民。",
+        },
+        {
+            "id": "curated-syn-046",
+            "chapterId": "ch4",
+            "chapterTitle": "第四章",
+            "sectionId": "ch4-s3",
+            "sectionTitle": "第三节 资本主义上层建筑",
+            "type": "single",
+            "stem": "关于资本主义意识形态的本质及其历史作用，最符合马克思主义观点的是（ ）。",
+            "options": [
+                {"key": "A", "text": "它属于纯中立超阶级的全人类永恒精神财富"},
+                {"key": "B", "text": "它是资本主义社会条件下的观念上层建筑，本质上是为资本主义经济基础（资产阶级利益）服务的"},
+                {"key": "C", "text": "资本主义自由平等观念自始至终在人类历史上没有任何进步作用"},
+                {"key": "D", "text": "它独立于资本主义生产方式而自动形成"},
+            ],
+            "answer": ["B"],
+            "subTopic": "考点精炼 · 资本主义意识形态本质",
+            "notePointIds": ["ch4-s3-p2", "ch4-s3-p4"],
+            "explanation": "资本主义意识形态是观念上层建筑，为资本主义私有制经济基础服务；反封建时“天赋人权、自由平等”曾有历史进步性，资产阶级掌权后则带有明显阶级局限性与虚伪性，需辩证批判看待。",
+        },
+        {
+            "id": "curated-syn-047",
+            "chapterId": "ch5",
+            "chapterTitle": "第五章",
+            "sectionId": "ch5-s1",
+            "sectionTitle": "第一节 垄断资本主义的形成与发展",
+            "type": "multiple",
+            "stem": "在分析自由竞争资本主义向垄断资本主义过渡时，准确区分“生产集中与资本集中”及“垄断竞争与自由竞争”的有（ ）。",
+            "options": [
+                {"key": "A", "text": "生产集中是指生产资料、劳动力和商品生产日益集中于少数大企业；资本集中是大资本吞并小资本或小资本合并成大资本"},
+                {"key": "B", "text": "垄断竞争在目的上旨在获取高额垄断利润和巩固垄断地位；自由竞争旨在追求更多普通利润和扩大积累"},
+                {"key": "C", "text": "垄断竞争手段既包括经济手段也更包括政治外交等经济领域以外手段，范围覆盖国内与国际市场"},
+                {"key": "D", "text": "垄断出现后已经完全彻底消除了资本主义竞争现象"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 两个集中与垄断竞争特点",
+            "notePointIds": ["ch5-s1-p1", "ch5-s1-p5"],
+            "explanation": "高发陷阱提醒：垄断产生于竞争但**不能消除竞争**，反而使垄断内部、垄断与非垄断企业间、各垄断集团间竞争更加激烈残酷（排除 D）。",
+        },
+        {
+            "id": "curated-syn-048",
+            "chapterId": "ch5",
+            "chapterTitle": "第五章",
+            "sectionId": "ch5-s1",
+            "sectionTitle": "第一节 垄断资本主义的形成与发展",
+            "type": "multiple",
+            "stem": "关于金融寡头统治机制、垄断利润与垄断价格对价值规律的作用，下列归纳正确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "金融寡头在经济上通过“参与制”（掌握一定数量股票层层控制企业）实现统治，在政治上主要通过“个人联合”操控政权"},
+                {"key": "B", "text": "垄断利润主要来自对本国无产阶级等劳动人民剥削加强、通过垄断高价/低价占有其他企业及发展中国家部分价值"},
+                {"key": "C", "text": "垄断价格包括垄断高价和垄断低价，但垄断价格的产生并未否定价值规律，全社会商品价格总额依然约等于价值总额"},
+                {"key": "D", "text": "因为实行了垄断价格，所以垄断资本家凭借市场权力可以脱离剩余价值直接创造无限社会新价值"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 金融寡头与垄断利润来源",
+            "notePointIds": ["ch5-s1-p2", "ch5-s1-p5"],
+            "explanation": "必考点对照：金融寡头经济靠“参与制”、政治靠“个人联合”；垄断价格并未推翻价值规律，而是使价值规律采取垄断价格这种新表现形式发挥作用，价值总量并未凭空增加。",
+        },
+        {
+            "id": "curated-syn-049",
+            "chapterId": "ch5",
+            "chapterTitle": "第五章",
+            "sectionId": "ch5-s1",
+            "sectionTitle": "第一节 垄断资本主义的形成与发展",
+            "type": "multiple",
+            "stem": "关于国家垄断资本主义的历史定位、政府市场规制以及垄断资本国际化扩展后果，下列论断准确的是（ ）。",
+            "options": [
+                {"key": "A", "text": "国家垄断资本主义是垄断资本主义生产关系在自身范围内的部分质变，并未改变资本主义私有制本质"},
+                {"key": "B", "text": "垄断资本在国际范围扩展对输入国带来资金技术的同时，也常带来债务负担、经济附庸化及环境代价"},
+                {"key": "C", "text": "发达资本主义国家为维护国内市场秩序，常采用反托拉斯法与公共事业规制等手段限制极端不正当垄断"},
+                {"key": "D", "text": "国家垄断资本主义由于国家介入国有企业，已经转变为社会主义公有制经济形态"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 国家垄断与资本国际化",
+            "notePointIds": ["ch5-s1-p3", "ch5-s1-p6"],
+            "explanation": "国家垄断资本主义（政权与私人垄断结合）是资本主义自身范围内部分质变——仍是“总资本家”代表资产阶级整体利益，不等于社会主义公有制（D 错）。",
+        },
+        {
+            "id": "curated-syn-050",
+            "chapterId": "ch5",
+            "chapterTitle": "第五章",
+            "sectionId": "ch5-s2",
+            "sectionTitle": "第二节 正确认识当代资本主义的新变化",
+            "type": "multiple",
+            "stem": "二战后当代资本主义发生了一系列新变化，但 2008 年国际金融危机以来其内在矛盾冲突重新激化。下列判断正确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "新变化表现涉及生产资料所有制（法人资本兴起）、劳资关系（职工持股福利缓解）、阶层结构、经济调节和政治制度"},
+                {"key": "B", "text": "2008 年金融危机以来的深层病灶集中表现在：经济发展“失调”、政治体制“失灵”、社会融合机制“失效”"},
+                {"key": "C", "text": "新变化根本原因仍是科技革命与生产力推动、工人斗争及资产阶级局部改良，本质仍是在资本主义框架内的自我调节"},
+                {"key": "D", "text": "当代员工持股和高福利政策表明雇佣工人已经全部转化为资本企业真正主人，剥削彻底终结"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 战后新变化与当代危机矛盾",
+            "notePointIds": ["ch5-s2-p1", "ch5-s2-p2"],
+            "explanation": "员工持股比例微不足道且没有控制权，福利本质仍是劳动力再生产必要生活资料的另一种转移支付，故当代新变化并未触动资本主义私有制与雇佣剥削内核。",
+        },
+        {
+            "id": "curated-syn-051",
+            "chapterId": "ch6",
+            "chapterTitle": "第六章",
+            "sectionId": "ch6-s1",
+            "sectionTitle": "第一节 社会主义五百年的历史进程",
+            "type": "single",
+            "stem": "19 世纪初期三大批判的空想社会主义者各自提出了经典理想社会构想，同时也存在根本历史局限性。下列人物与理想社会方案对应完全无误的是（ ）。",
+            "options": [
+                {"key": "A", "text": "圣西门提出“实业制度”；傅里叶设想建立“和谐社会”（以“法郎吉”为基本单位）；欧文实验“新和谐公社”"},
+                {"key": "B", "text": "圣西门创立“新和谐公社”；傅里叶推行“实业制度”；欧文设计“法郎吉”"},
+                {"key": "C", "text": "莫尔建立“巴黎公社”；康帕内拉构建“实业制度”；巴贝夫筹建第一国际"},
+                {"key": "D", "text": "圣西门、傅里叶与欧文已经科学指明了无产阶级是埋葬资本主义的依靠力量和暴力革命道路"},
+            ],
+            "answer": ["A"],
+            "subTopic": "考点精炼 · 空想社会主义流派与代表",
+            "notePointIds": ["ch6-s1-p1", "ch6-s1-p2"],
+            "explanation": "记住人物—名词精确配对：法圣西门=实业制度；法傅里叶=和谐社会（基层协作社“法郎吉”）；英欧文=新和谐公社；莫尔是早期代表作《乌托邦》。三大空想家的共同局限是只看到无产阶级受苦、幻想靠和平示范或劝说富人感化实现社会改造。",
+        },
+        {
+            "id": "curated-syn-052",
+            "chapterId": "ch6",
+            "chapterTitle": "第六章",
+            "sectionId": "ch6-s1",
+            "sectionTitle": "第一节 社会主义五百年的历史进程",
+            "type": "multiple",
+            "stem": "梳理苏联探索社会主义道路及苏东剧变的经验教训，下列表述正确的有（ ）。",
+            "options": [
+                {"key": "A", "text": "战时共产主义政策以余粮征集制、取消商品货币和禁止自由贸易为特征，虽助赢得国内战争但脱离后来经济水平和农民需求"},
+                {"key": "B", "text": "新经济政策改行粮食税、承认和利用商品货币关系允许贸易自由，并通过租赁制、合作制、雇佣制等多种形式利用国家资本主义"},
+                {"key": "C", "text": "东欧剧变、苏联解体最根本的内部原因是放弃了社会主义道路、放弃了无产阶级专政和马克思主义政党领导"},
+                {"key": "D", "text": "新经济政策实行允许商品贸易意味着苏俄主动倒退回纯粹私人垄断资本主义道路"},
+            ],
+            "answer": ["A", "B", "C"],
+            "subTopic": "考点精炼 · 苏俄新经济政策与苏东剧变教训",
+            "notePointIds": ["ch6-s1-p2", "ch6-s1-p4"],
+            "explanation": "列宁新经济政策的伟大突破在于突破教条，认识到在经济落后大国不能直接跳过商品经济阶段（退一步是为了进两步），坚持国家掌控制高点前提下利用市场和国家资本主义推进生产力。",
+        },
+        {
+            "id": "curated-syn-053",
+            "chapterId": "ch6",
+            "chapterTitle": "第六章",
+            "sectionId": "ch6-s2",
+            "sectionTitle": "第二节 科学社会主义基本原则",
+            "type": "single",
+            "stem": "马克思指出：“无论哪一个社会形态，在它所能容纳的全部生产力发挥出来以前，是决不会灭亡的；而新的更高的生产关系，在它的物质存在条件在旧社会的胎胞里成熟以前，是决不会出现的。”对“两个必然”与“两个决不会”关系理解正确的是（ ）。",
+            "options": [
+                {"key": "A", "text": "“两个决不会”否定了《共产党宣言》中“资产阶级灭亡和无产阶级胜利同样不可避免”的判断"},
+                {"key": "B", "text": "两者相互矛盾，“两个必然”讲社会革命，“两个决不会”主张永远放弃社会变革"},
+                {"key": "C", "text": "“两个必然”揭示社会主义代替资本主义的历史总趋势；“两个决不会”阐明这一替代实现必须具备的客观成熟条件与长期性"},
+                {"key": "D", "text": "只要经济落后国家在政治上夺取政权，一天之内即可跨入最高级共产主义阶段"},
+            ],
+            "answer": ["C"],
+            "subTopic": "考点精炼 · 两个必然与两个决不会",
+            "notePointIds": ["ch6-s2-p1", "ch6-s2-p2"],
+            "explanation": "两者内在统一、互为补充：“两个必然”是历史必然性与大方向，“两个决不会”进一步说明过渡实现需要物质条件充分孕育（解释为什么社会主义在曲折长期中探索推进）。",
+        },
+        {
+            "id": "curated-syn-054",
+            "chapterId": "ch7",
+            "chapterTitle": "第七章",
+            "sectionId": "ch7-s1",
+            "sectionTitle": "第一节 展望未来共产主义新社会",
+            "type": "multiple",
+            "stem": "马克思主义经典作家之所以区别于各种空想乌托邦，在于坚持科学的方法论原则来预见未来共产主义社会，具体原则包括（ ）。",
+            "options": [
+                {"key": "A", "text": "在揭示人类社会发展一般规律的基础上指明社会发展的方向"},
+                {"key": "B", "text": "在剖析资本主义旧世界的过程中阐发未来新世界的特点"},
+                {"key": "C", "text": "在社会主义社会发展实践中不断深化对未来共产主义社会的认识"},
+                {"key": "D", "text": "立足于揭示未来社会的一般特征，而不可能对各种细枝末节作具体描绘"},
+            ],
+            "answer": ["A", "B", "C", "D"],
+            "subTopic": "考点精炼 · 预见未来社会四大方法论原则",
+            "notePointIds": ["ch7-s1-p1", "ch7-s1-p2"],
+            "explanation": "记住经典作家科学展望未来社会的四大方法论原则：规律引路、剖析旧世界照亮新世界、实践中深化、抓大放小（仅揭示一般本质特征而不替后人设计具体细节）。",
+        },
     ]
 
     for idx, q in enumerate(raw_specs, start=1):
@@ -672,11 +1165,11 @@ def build_synthesized_questions(notes_data: dict) -> list[dict]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build public curated_bank.json aligned to 全面版 rubric")
+    parser = argparse.ArgumentParser(description="Build public curated_bank.json aligned to textbook syllabus rubric")
     parser.add_argument(
         "--zip",
-        default=r"C:\Users\Hugehard\Downloads\马原期末资料.zip",
-        help="Local study materials zip containing 全面版.pdf for topic-alignment rubric",
+        default="",
+        help="Optional local textbook outline archive path for weighting; falls back to knowledge_notes.json",
     )
     parser.add_argument(
         "--out",
@@ -697,11 +1190,15 @@ def main() -> int:
     comp_section_paras: dict[str, int] = {}
     comp_bold_terms: dict[str, set[str]] = {}
 
-    zip_path = Path(args.zip)
-    if zip_path.is_file():
+    zip_path = Path(args.zip) if args.zip else None
+    if zip_path is not None and zip_path.is_file():
+        import pack_vault as pv
         docs = pv.load_pdfs_from_zip(zip_path)
         try:
-            comp = pv.parse_comprehensive(docs["全面版.pdf"])
+            comp_doc = next((d for name, d in docs.items() if "全面" in name), None)
+            if comp_doc is None:
+                raise SystemExit("Comprehensive rubric PDF not found inside --zip archive")
+            comp = pv.parse_comprehensive(comp_doc)
         finally:
             for d in docs.values():
                 d.close()
@@ -734,7 +1231,7 @@ def main() -> int:
     comp_section_grams = {sid: extract_bigrams(txt) for sid, txt in comp_section_text.items()}
     canonical = dedupe_canonical(bank["questions"])
 
-    # Score every canonical question against its corresponding 全面版 section
+    # Score every canonical question against its corresponding syllabus section
     scored_by_group: dict[tuple[str, str], list[tuple[float, dict, set[str]]]] = defaultdict(list)
     for q in canonical:
         sid = q["sectionId"]
@@ -749,7 +1246,7 @@ def main() -> int:
         overlap_cnt = len(q_grams & sec_grams)
         term_hits = sum(1 for t in comp_bold_terms.get(sid, set()) if t in norm_stem(q_txt))
 
-        # Exclude off-outline questions (especially in ch6/ch7 or non-全面版 trivia)
+        # Exclude off-outline trivial items
         if comp_section_grams.get(sid) and overlap_cnt < 4 and term_hits == 0:
             continue
 
@@ -767,7 +1264,7 @@ def main() -> int:
         )
         scored_by_group[(sid, primary_pid)].append((quality, q, extract_bigrams(question_focus_text(q))))
 
-    # Determine per-section budget proportional to 全面版 weight
+    # Determine per-section budget proportional to syllabus weight
     # Heavy sections (>=50 paras): up to 2 complementary qs per notePoint
     # Medium sections (22..49 paras): up to 1-2 qs per notePoint
     # Light sections (<22 paras): top 1 q per distinct aligned notePoint, capped per section
@@ -848,7 +1345,7 @@ def main() -> int:
         "meta": {
             "id": "curated",
             "name": "集大成精选库",
-            "description": "严格对齐精讲考点范围，按核心知识块智能去重合并，并融合高频跨考点综合辨析题。",
+            "description": "按教材核心知识体系智能去重整合，并融合高频跨考点综合辨析题，助你考前高效吃透全书重点。",
             "totalCount": len(all_curated),
             "selectedCount": len(selected_ids),
             "synthesizedCount": len(synthesized),

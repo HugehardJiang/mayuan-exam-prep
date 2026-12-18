@@ -152,11 +152,20 @@ class DataIntegrityTests(unittest.TestCase):
         catalog = json.loads((PUBLIC_DATA / "curated_telemetry_catalog.json").read_text(encoding="utf-8"))
         cat_by_id = {entry["id"]: entry for entry in catalog.get("questions", [])}
         self.assertEqual(set(cat_by_id.keys()), syn_ids, "curated_telemetry_catalog.json out of sync")
+        self.assertGreaterEqual(len(synthesized), 50, "Curated bank should keep >= 50 synthesized coverage items")
         for q in synthesized:
             entry = cat_by_id[q["id"]]
             self.assertEqual(entry["type"], q["type"])
             self.assertEqual(entry["answer"], q["answer"])
             self.assertEqual(entry["optionKeys"], [o["key"] for o in q["options"]])
+
+        # Guard against leaking internal rubric labels or restricted wording into public curated files
+        curated_raw = (SRC_DATA / "curated_bank.json").read_text(encoding="utf-8")
+        cat_raw = (PUBLIC_DATA / "curated_telemetry_catalog.json").read_text(encoding="utf-8")
+        forbidden = ("全面版", "押题版", "速成版", "私密", "隐藏", "冲刺资料", "精讲考点")
+        for marker in forbidden:
+            self.assertNotIn(marker, curated_raw, f"Forbidden marker {marker!r} in curated_bank.json")
+            self.assertNotIn(marker, cat_raw, f"Forbidden marker {marker!r} in curated_telemetry_catalog.json")
 
 
 if __name__ == "__main__":
