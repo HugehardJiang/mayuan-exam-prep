@@ -20,6 +20,7 @@ import type {
   ThemeMode,
   VaultEnvelope,
   VaultPayload,
+  WrongBookMode,
 } from './types';
 import { fetchExternalNotes, getBundledNotes } from './utils/notesLoader';
 import { buildQuickSprintQuestions, dedupeStudyQuestions } from './utils/questionUtils';
@@ -33,6 +34,7 @@ import {
 import {
   type DailyStats,
   type FontScale,
+  EBBINGHAUS_INTERVALS_MS,
   STORAGE_KEYS,
   applyAnswerRecord,
   clearVaultKey,
@@ -55,6 +57,7 @@ import {
   loadSoundEnabled,
   loadTheme,
   loadVaultKey,
+  loadWrongBookMode,
   loadZenMode,
   onStorageError,
   recordDailyActivity,
@@ -76,6 +79,7 @@ import {
   saveSoundEnabled,
   saveTheme,
   saveVaultKey,
+  saveWrongBookMode,
   saveZenMode,
   toggleBookmarkRecord,
 } from './utils/storage';
@@ -229,6 +233,8 @@ export default function App() {
     loadQuestionVotes(),
   );
   const [skipLowValue, setSkipLowValue] = useState<boolean>(() => loadSkipLowValue());
+  const [wrongBookMode, setWrongBookMode] = useState<WrongBookMode>(() => loadWrongBookMode());
+  const wrongBookModeRef = useRef<WrongBookMode>(wrongBookMode);
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const setupPromptedRef = useRef(false);
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
@@ -677,7 +683,14 @@ export default function App() {
 
   const handleRecordAnswer = useCallback(
     (questionId: string, isCorrect: boolean, durationSec: number, comboAfterAnswer = 0) => {
-      const outcome = applyAnswerRecord(recordsRef.current, questionId, isCorrect, durationSec);
+      const outcome = applyAnswerRecord(
+        recordsRef.current,
+        questionId,
+        isCorrect,
+        durationSec,
+        Date.now(),
+        wrongBookModeRef.current,
+      );
       recordsRef.current = outcome.nextRecords;
       setRecords(outcome.nextRecords);
       saveRecords(outcome.nextRecords);
@@ -702,6 +715,8 @@ export default function App() {
 
       return {
         removedFromWrongBook: outcome.removedFromWrongBook,
+        awaitingSpacedConfirm: outcome.awaitingSpacedConfirm,
+        spacedRemainingMin: outcome.spacedRemainingMin,
         record: outcome.record,
       };
     },
@@ -798,6 +813,46 @@ export default function App() {
     });
   }, []);
 
+  const handleReturnToWrongBook = useCallback(
+    (questionId: string) => {
+      const now = Date.now();
+      setRecords((prev) => {
+        const cur = prev[questionId];
+        if (!cur) return prev;
+        const next = {
+          ...prev,
+          [questionId]: {
+            ...cur,
+            inWrongBook: true,
+            consecutiveCorrect: 0,
+            lastCorrectAt: null,
+            ebbinghausStage: 0,
+            nextReviewAt: now + EBBINGHAUS_INTERVALS_MS[0],
+          },
+        };
+        recordsRef.current = next;
+        saveRecords(next);
+        return next;
+      });
+      notify('已放回「待攻克」队列');
+    },
+    [notify],
+  );
+
+  const handleChangeWrongBookMode = useCallback(
+    (nextMode: WrongBookMode) => {
+      wrongBookModeRef.current = nextMode;
+      setWrongBookMode(nextMode);
+      saveWrongBookMode(nextMode);
+      notify(
+        nextMode === 'spaced'
+          ? '已切为「自动归档」：跨 30 分钟连对 2 次转入已掌握'
+          : '已切为「手动掌握」：仅手动确认后才转入已掌握',
+      );
+    },
+    [notify],
+  );
+
   const handleFinishExam = useCallback((examRecord: MockExamRecord) => {
     setExamHistory((prev) => {
       const next = [examRecord, ...prev].slice(0, 30);
@@ -805,10 +860,18 @@ export default function App() {
       return next;
     });
 
+    const examNow = Date.now();
     let next = recordsRef.current;
     let dStats = dailyStatsRef.current;
     for (const item of examRecord.items) {
-      const outcome = applyAnswerRecord(next, item.questionId, item.isCorrect, item.timeSpentSec);
+      const outcome = applyAnswerRecord(
+        next,
+        item.questionId,
+        item.isCorrect,
+        item.timeSpentSec,
+        examNow,
+        wrongBookModeRef.current,
+      );
       next = outcome.nextRecords;
       dStats = recordDailyActivity(dStats, item.isCorrect, 0).nextStats;
     }
@@ -1347,6 +1410,8 @@ export default function App() {
                     questionVotes={tourActive ? undefined : questionVotes}
                     telemetryEnabled={telemetryEnabled}
                     records={records}
+                    wrongBookMode={wrongBookMode}
+                    onChangeWrongBookMode={handleChangeWrongBookMode}
                     soundEnabled={soundEnabled}
                     autoAdvance={autoAdvance}
                     onToggleAutoAdvance={handleToggleAutoAdvance}
@@ -1356,6 +1421,7 @@ export default function App() {
                     onVoteQuestion={tourActive ? undefined : handleVoteQuestion}
                     onToggleBookmark={handleToggleBookmark}
                     onRemoveFromWrongBook={handleRemoveFromWrongBook}
+                    onReturnToWrongBook={handleReturnToWrongBook}
                   />
                 )}
 
