@@ -1,11 +1,12 @@
 {
   "name": "mayuan-exam-prep",
   "private": true,
-  "version": "2.9.0",
+  "version": "2.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:singlefile": "vite build --mode singlefile",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"public/sw.js\"",

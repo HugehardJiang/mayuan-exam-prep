@@ -32,7 +32,10 @@ export const STORAGE_KEYS = {
   QUESTION_VOTES: 'mayuan_question_votes_v1',
   SKIP_LOW_VALUE: 'mayuan_skip_low_value_v1',
   WRONG_BOOK_MODE: 'mayuan_prep_v1_wrong_book_mode',
+  COMMUNITY_PROMPT_SEEN: 'mayuan_prep_v1_qq_group_1140860209_seen',
 } as const;
+
+export const QQ_GROUP_NUMBER = '1140860209';
 
 export const WRONG_BOOK_SPACED_GAP_MS = 30 * 60 * 1000;
 
@@ -747,4 +750,16 @@ export function loadWrongBookMode(): WrongBookMode {
 
 export function saveWrongBookMode(mode: WrongBookMode): void {
   safeSetString(STORAGE_KEYS.WRONG_BOOK_MODE, mode);
+}
+
+export function loadCommunityPromptSeen(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.COMMUNITY_PROMPT_SEEN) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveCommunityPromptSeen(seen: boolean): void {
+  safeSetString(STORAGE_KEYS.COMMUNITY_PROMPT_SEEN, seen ? '1' : '0');
 }

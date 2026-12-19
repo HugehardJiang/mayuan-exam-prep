@@ -124,9 +124,20 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def package_release(dist_dir: Path, out_dir: Path, version: str) -> None:
+def package_release(
+    dist_dir: Path,
+    out_dir: Path,
+    version: str,
+    single_dist_dir: Path | None = None,
+) -> None:
     if not (dist_dir / "index.html").is_file():
         raise FileNotFoundError(f"未找到 {dist_dir / 'index.html'}，请先运行 npm run build")
+
+    effective_single_dir = (
+        single_dist_dir
+        if (single_dist_dir is not None and (single_dist_dir / "index.html").is_file())
+        else dist_dir
+    )
 
     serve_py = ROOT_DIR / "deploy" / "serve.py"
     telemetry_py = ROOT_DIR / "deploy" / "telemetry_engine.py"
@@ -177,7 +188,9 @@ def package_release(dist_dir: Path, out_dir: Path, version: str) -> None:
 
     # 2. Single-file offline HTML
     single_html = out_dir / f"mayuan-exam-prep-offline-singlefile-{ver_tag}.html"
-    shutil.copy2(dist_dir / "index.html", single_html)
+    shutil.copy2(effective_single_dir / "index.html", single_html)
+
+    single_files = sorted(p for p in effective_single_dir.rglob("*") if p.is_file())
 
     # 3. Windows offline zip
     win_zip = out_dir / f"mayuan-exam-prep-windows-{ver_tag}.zip"
@@ -196,8 +209,8 @@ def package_release(dist_dir: Path, out_dir: Path, version: str) -> None:
             0o644,
             now_tt,
         )
-        for p in dist_files:
-            rel = p.relative_to(dist_dir).as_posix()
+        for p in single_files:
+            rel = p.relative_to(effective_single_dir).as_posix()
             add_zip_bytes(zf, f"马原备考通-Windows/dist/{rel}", p.read_bytes(), 0o644, now_tt)
 
     # 4. macOS offline zip
@@ -217,8 +230,8 @@ def package_release(dist_dir: Path, out_dir: Path, version: str) -> None:
             0o644,
             now_tt,
         )
-        for p in dist_files:
-            rel = p.relative_to(dist_dir).as_posix()
+        for p in single_files:
+            rel = p.relative_to(effective_single_dir).as_posix()
             add_zip_bytes(zf, f"马原备考通-macOS/dist/{rel}", p.read_bytes(), 0o644, now_tt)
 
     artifacts = [linux_server_tgz, single_html, win_zip, mac_zip]
@@ -233,11 +246,12 @@ def package_release(dist_dir: Path, out_dir: Path, version: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Package release artifacts and SHA256SUMS.txt")
     parser.add_argument("--dist-dir", type=Path, default=Path("dist"))
+    parser.add_argument("--single-dist-dir", type=Path, default=Path("dist-single"))
     parser.add_argument("--out-dir", type=Path, default=Path("release-artifacts"))
     parser.add_argument("--version", type=str, default=None)
     args = parser.parse_args()
     version = detect_version(args.version)
-    package_release(args.dist_dir, args.out_dir, version)
+    package_release(args.dist_dir, args.out_dir, version, args.single_dist_dir)
     return 0
 
 

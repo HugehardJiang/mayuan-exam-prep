@@ -37,11 +37,12 @@ jobs:
       - run: bash -n deploy/install.sh
       - run: python3 -m py_compile deploy/serve.py scripts/package_release.py
       - run: npm run build
+      - run: npm run build:singlefile
 
       - name: Package release artifacts
         env:
           REL_VERSION: ${{ github.event.inputs.version || github.ref_name }}
-        run: python3 scripts/package_release.py --dist-dir dist --out-dir release-artifacts --version "$REL_VERSION"
+        run: python3 scripts/package_release.py --dist-dir dist --single-dist-dir dist-single --out-dir release-artifacts --version "$REL_VERSION"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
