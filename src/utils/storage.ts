@@ -33,6 +33,7 @@ export const STORAGE_KEYS = {
   SKIP_LOW_VALUE: 'mayuan_skip_low_value_v1',
   WRONG_BOOK_MODE: 'mayuan_prep_v1_wrong_book_mode',
   COMMUNITY_PROMPT_SEEN: 'mayuan_prep_v1_qq_group_1140860209_seen',
+  MOCK_PRIORITY_MODE: 'mayuan_prep_v1_mock_priority_mode',
 } as const;
 
 export const QQ_GROUP_NUMBER = '1140860209';
@@ -762,4 +763,16 @@ export function loadCommunityPromptSeen(): boolean {
 
 export function saveCommunityPromptSeen(seen: boolean): void {
   safeSetString(STORAGE_KEYS.COMMUNITY_PROMPT_SEEN, seen ? '1' : '0');
+}
+
+export function loadMockPriorityMode(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.MOCK_PRIORITY_MODE) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function saveMockPriorityMode(enabled: boolean): void {
+  safeSetString(STORAGE_KEYS.MOCK_PRIORITY_MODE, enabled ? 'true' : 'false');
 }

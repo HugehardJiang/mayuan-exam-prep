@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import curatedBankRaw from '../../data/curated_bank.json';
 import bundledBankRaw from '../../data/questions.json';
-import type { MockExamItemResult, Question, QuestionBank } from '../../types';
+import type { MockExamItemResult, Question, QuestionBank, QuestionRecord } from '../../types';
 import {
   apportionByWeight,
   buildChapterBreakdown,
   calculateExamScore,
   generateMockExam,
   gradeMultipleChoice,
+  inspectMockPriorityPool,
   isSingleCorrect,
   normalizeStemForDedup,
 } from '../examGenerator';
@@ -183,5 +184,172 @@ describe('grading & scoring', () => {
     expect(total).toBe(60);
     expect(correct).toBe(30);
     expect(wrong).toBe(30);
+  });
+});
+
+function makeRecord(questionId: string, overrides: Partial<QuestionRecord> = {}): QuestionRecord {
+  return {
+    questionId,
+    attempts: 1,
+    correctCount: 1,
+    wrongCount: 0,
+    consecutiveCorrect: 1,
+    inWrongBook: false,
+    bookmarked: false,
+    ebbinghausStage: 2,
+    nextReviewAt: null,
+    lastAttemptAt: 10_000,
+    lastWrongAt: null,
+    lastResult: 'correct',
+    ...overrides,
+  };
+}
+
+describe('priority mock exam sampling', () => {
+  const jikaoSingles = bank.questions.filter((q) => q.bankId === '1jikao' && q.type === 'single');
+  const jikaoMultiples = bank.questions.filter(
+    (q) => q.bankId === '1jikao' && q.type === 'multiple',
+  );
+
+  it('inspects unseen/wrong counts and reports shortfall accurately', () => {
+    const emptySummary = inspectMockPriorityPool(bank, '1jikao', {});
+    expect(emptySummary.unseenSingle).toBe(jikaoSingles.length);
+    expect(emptySummary.unseenMultiple).toBe(jikaoMultiples.length);
+    expect(emptySummary.wrongSingle).toBe(0);
+    expect(emptySummary.wrongMultiple).toBe(0);
+    expect(emptySummary.canBuildFullPriorityExam).toBe(true);
+
+    // Mark all singles mastered except 12 unseen + 8 wrong => 20 priority singles (short by 30)
+    const records: Record<string, QuestionRecord> = {};
+    jikaoSingles.forEach((q, idx) => {
+      if (idx < 12) return;
+      if (idx < 20) {
+        records[q.id] = makeRecord(q.id, {
+          correctCount: 0,
+          wrongCount: 1,
+          inWrongBook: true,
+          lastResult: 'wrong',
+        });
+      } else {
+        records[q.id] = makeRecord(q.id);
+      }
+    });
+    const shortSummary = inspectMockPriorityPool(bank, '1jikao', records);
+    expect(shortSummary.unseenSingle).toBe(12);
+    expect(shortSummary.wrongSingle).toBe(8);
+    expect(shortSummary.prioritySingle).toBe(20);
+    expect(shortSummary.singleShortfall).toBe(30);
+    expect(shortSummary.multipleShortfall).toBe(0);
+    expect(shortSummary.canBuildFullPriorityExam).toBe(false);
+  });
+
+  it('picks 60 unseen questions for brand-new users', () => {
+    const exam = generateMockExam(bank, '1jikao', createSeededRng(101), undefined, {
+      enabled: true,
+      records: {},
+    });
+    expect(exam.questions).toHaveLength(60);
+    expect(exam.composition).toEqual({
+      unseenCount: 60,
+      wrongCount: 0,
+      masteredCount: 0,
+      singleUnseen: 50,
+      singleWrong: 0,
+      singleMastered: 0,
+      multipleUnseen: 10,
+      multipleWrong: 0,
+      multipleMastered: 0,
+      priorityShortfall: false,
+    });
+  });
+
+  it('balances active wrong (~25%) and unseen (~75%) when both are abundant', () => {
+    const records: Record<string, QuestionRecord> = {};
+    jikaoSingles.slice(0, 25).forEach((q, idx) => {
+      records[q.id] = makeRecord(q.id, {
+        correctCount: 0,
+        wrongCount: 2,
+        inWrongBook: true,
+        lastResult: 'wrong',
+        lastAttemptAt: 1000 + idx,
+        nextReviewAt: 1000,
+      });
+    });
+    jikaoMultiples.slice(0, 8).forEach((q, idx) => {
+      records[q.id] = makeRecord(q.id, {
+        correctCount: 0,
+        wrongCount: 1,
+        inWrongBook: true,
+        lastResult: 'wrong',
+        lastAttemptAt: 1000 + idx,
+        nextReviewAt: 1000,
+      });
+    });
+
+    const exam = generateMockExam(bank, '1jikao', createSeededRng(202), undefined, {
+      enabled: true,
+      records,
+      nowTs: 100_000,
+    });
+    expect(exam.composition?.singleWrong).toBe(13);
+    expect(exam.composition?.singleUnseen).toBe(37);
+    expect(exam.composition?.singleMastered).toBe(0);
+    expect(exam.composition?.multipleWrong).toBe(3);
+    expect(exam.composition?.multipleUnseen).toBe(7);
+    expect(exam.composition?.multipleMastered).toBe(0);
+    expect(exam.composition?.priorityShortfall).toBe(false);
+  });
+
+  it('spills across chapters to avoid mastered items and respects recent cooldown on backfill', () => {
+    // Only leave ch1 unseen for singles (50+), mark all other chapters mastered with varying ages
+    const records: Record<string, QuestionRecord> = {};
+    const ch1Singles = jikaoSingles.filter((q) => q.chapterId === 'ch1');
+    const keepUnseenIds = new Set(ch1Singles.slice(0, 55).map((q) => q.id));
+    jikaoSingles.forEach((q) => {
+      if (!keepUnseenIds.has(q.id)) {
+        records[q.id] = makeRecord(q.id, { lastAttemptAt: 50_000 });
+      }
+    });
+
+    const spilloverExam = generateMockExam(bank, '1jikao', createSeededRng(303), undefined, {
+      enabled: true,
+      records,
+    });
+    expect(spilloverExam.composition?.singleUnseen).toBe(50);
+    expect(spilloverExam.composition?.singleMastered).toBe(0);
+
+    // Exhaust all unseen & wrong singles so mastered backfill triggers with recent cooldown + LRP
+    const allDoneRecords: Record<string, QuestionRecord> = {};
+    const oldestIds = new Set(jikaoSingles.slice(0, 40).map((q) => q.id));
+    const recentIds = new Set(jikaoSingles.slice(40, 90).map((q) => q.id));
+    const hour = 60 * 60 * 1000;
+    jikaoSingles.forEach((q) => {
+      const lastAttemptAt = oldestIds.has(q.id)
+        ? 1 * hour
+        : recentIds.has(q.id)
+          ? 2 * hour
+          : 20 * hour;
+      allDoneRecords[q.id] = makeRecord(q.id, { lastAttemptAt });
+    });
+
+    const backfillExam = generateMockExam(bank, '1jikao', createSeededRng(404), undefined, {
+      enabled: true,
+      records: allDoneRecords,
+      recentQuestionIds: recentIds,
+    });
+    expect(backfillExam.composition?.singleMastered).toBe(50);
+    expect(backfillExam.composition?.priorityShortfall).toBe(true);
+
+    const pickedSingleIds = new Set(backfillExam.questions.slice(0, 50).map((q) => q.id));
+    // Within chapters containing oldest non-recent items, all picked slots prefer oldest (1h) over newer (20h)
+    const pickedCh1 = backfillExam.questions.slice(0, 50).filter((q) => q.chapterId === 'ch1');
+    expect(pickedCh1.length).toBeGreaterThan(0);
+    for (const q of pickedCh1) {
+      expect(oldestIds.has(q.id)).toBe(true);
+    }
+    // Zero overlap with recentIds since 300+ non-recent mastered items exist
+    for (const recId of recentIds) {
+      expect(pickedSingleIds.has(recId)).toBe(false);
+    }
   });
 });

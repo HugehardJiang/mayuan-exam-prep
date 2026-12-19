@@ -9,18 +9,22 @@ import type {
   MockExamItemResult,
   MockExamRecord,
   Question,
+  QuestionRecord,
   TelemetryAnswerMeta,
 } from '../types';
 import {
   MOCK_DURATION_SECONDS,
+  type MockExamComposition,
   type MockExamSource,
   buildChapterBreakdown,
   calculateExamScore,
   generateMockExam,
   gradeMultipleChoice,
+  inspectMockPriorityPool,
   isSingleCorrect,
 } from '../utils/examGenerator';
 import { playMilestoneSound, playSoftClick } from '../utils/sound';
+import { loadMockPriorityMode, saveMockPriorityMode } from '../utils/storage';
 import {
   Badge,
   Button,
@@ -41,6 +45,7 @@ interface MockExamModuleProps {
   chapters: ChapterMeta[];
   questions: Question[];
   curatedQuestions?: Question[];
+  records: Record<string, QuestionRecord>;
   examHistory: MockExamRecord[];
   soundEnabled: boolean;
   onCelebrate: () => void;
@@ -55,6 +60,7 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
     chapters,
     questions,
     curatedQuestions,
+    records,
     examHistory,
     soundEnabled,
     onCelebrate,
@@ -63,6 +69,8 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
   }) => {
     const [phase, setPhase] = useState<ExamPhase>('lobby');
     const [examSource, setExamSource] = useState<MockExamSource>('1jikao');
+    const [priorityMode, setPriorityMode] = useState<boolean>(() => loadMockPriorityMode());
+    const [examComposition, setExamComposition] = useState<MockExamComposition | null>(null);
     const [examQuestions, setExamQuestions] = useState<Question[]>([]);
     const [answers, setAnswers] = useState<Record<string, string[]>>({});
     const [flagged, setFlagged] = useState<Record<string, boolean>>({});
@@ -255,18 +263,49 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
       return () => window.clearInterval(id);
     }, [phase, currentIndex, finalizeExam]);
 
+    const prioritySummary = useMemo(
+      () => inspectMockPriorityPool({ chapters, questions }, examSource, records, curatedQuestions),
+      [chapters, questions, examSource, records, curatedQuestions],
+    );
+
+    const canExpandToAllDedup = useMemo(
+      () =>
+        examSource !== 'all_dedup' &&
+        inspectMockPriorityPool({ chapters, questions }, 'all_dedup', records, curatedQuestions)
+          .canBuildFullPriorityExam,
+      [chapters, questions, examSource, records, curatedQuestions],
+    );
+
+    const recentQuestionIds = useMemo(
+      () => new Set(examHistory[0]?.items.map((it) => it.questionId) ?? []),
+      [examHistory],
+    );
+
+    const handleTogglePriorityMode = useCallback((next: boolean) => {
+      setPriorityMode(next);
+      saveMockPriorityMode(next);
+    }, []);
+
     const startNewExam = () => {
       const generated = generateMockExam(
         { chapters, questions },
         examSource,
         Math.random,
         curatedQuestions,
+        priorityMode
+          ? {
+              enabled: true,
+              records,
+              recentQuestionIds,
+            }
+          : undefined,
       );
       timeSpentMsRef.current = {};
       optionChangedCountRef.current = {};
       tabHiddenRef.current = {};
       activeQuestionIdRef.current = null;
       activeStartedAtMsRef.current = 0;
+      setExamComposition(generated.composition ?? null);
       setExamQuestions(generated.questions);
       setAnswers({});
       setFlagged({});
@@ -354,8 +393,12 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
         <MockLobby
           examSource={examSource}
           curatedCount={curatedQuestions?.length ?? 0}
+          priorityMode={priorityMode}
+          prioritySummary={prioritySummary}
+          canExpandToAllDedup={canExpandToAllDedup}
           examHistory={examHistory}
           onChangeSource={setExamSource}
+          onTogglePriorityMode={handleTogglePriorityMode}
           onStartExam={startNewExam}
           onOpenHistory={openHistoryReport}
         />
@@ -402,6 +445,19 @@ export const MockExamModule: React.FC<MockExamModuleProps> = React.memo(
               {flaggedCount > 0 && (
                 <Badge variant="warning" size="sm">
                   疑难 {flaggedCount}
+                </Badge>
+              )}
+
+              {examComposition && (
+                <Badge
+                  variant={examComposition.masteredCount > 0 ? 'warning' : 'subtle'}
+                  size="sm"
+                  className="hidden tabular-nums sm:inline-flex"
+                >
+                  新题 {examComposition.unseenCount} · 错题 {examComposition.wrongCount}
+                  {examComposition.masteredCount > 0
+                    ? ` · 熟题补足 ${examComposition.masteredCount}`
+                    : ''}
                 </Badge>
               )}
             </div>

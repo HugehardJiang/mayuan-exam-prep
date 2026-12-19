@@ -1,11 +1,11 @@
-const CACHE_NAME = 'mayuan-v2.10.1';
+const CACHE_NAME = 'mayuan-v2.11.0';
 const PRECACHE_STATIC_URLS = [
   './favicon.png',
   './logo.png',
   './icon-512.png',
   './manifest.webmanifest',
 ];
-const BUILD_ASSET_URLS = ["./assets/buugoo-logo-FoU14Ckd.png", "./assets/data-bank-CdJclr9Q.js", "./assets/data-vault-Cuxf8NQT.js", "./assets/index-BR4OA5-q.js", "./assets/index-my1gwJ9F.css", "./assets/vendor-VuQXMGX4.js"];
+const BUILD_ASSET_URLS = ["./assets/buugoo-logo-FoU14Ckd.png", "./assets/data-bank-CdJclr9Q.js", "./assets/data-vault-Cuxf8NQT.js", "./assets/index-C__2J7Hz.css", "./assets/index-CaOOnbv_.js", "./assets/vendor-B_lX4ED7.js"];
 const PRECACHE_URLS = [...PRECACHE_STATIC_URLS, ...BUILD_ASSET_URLS];
 
 self.addEventListener('install', (event) => {

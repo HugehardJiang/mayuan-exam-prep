@@ -3,15 +3,29 @@ import React from 'react';
 import { FOCUS_RING, enterStyle } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import type { MockExamRecord } from '../../types';
-import type { MockExamSource } from '../../utils/examGenerator';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, StatusPill } from '../bui';
+import type { MockExamSource, MockPriorityPoolSummary } from '../../utils/examGenerator';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  InlineAlert,
+  StatusPill,
+  SwitchPill,
+} from '../bui';
 import { MOCK_SOURCE_OPTIONS, formatCountdown } from './mockConstants';
 
 interface MockLobbyProps {
   examSource: MockExamSource;
   curatedCount?: number;
+  priorityMode: boolean;
+  prioritySummary: MockPriorityPoolSummary;
+  canExpandToAllDedup: boolean;
   examHistory: MockExamRecord[];
   onChangeSource: (src: MockExamSource) => void;
+  onTogglePriorityMode: (enabled: boolean) => void;
   onStartExam: () => void;
   onOpenHistory: (rec: MockExamRecord) => void;
 }
@@ -19,11 +33,25 @@ interface MockLobbyProps {
 export const MockLobby: React.FC<MockLobbyProps> = ({
   examSource,
   curatedCount = 0,
+  priorityMode,
+  prioritySummary,
+  canExpandToAllDedup,
   examHistory,
   onChangeSource,
+  onTogglePriorityMode,
   onStartExam,
   onOpenHistory,
 }) => {
+  const currentSourceLabel =
+    MOCK_SOURCE_OPTIONS.find((opt) => opt.id === examSource)?.label ?? examSource;
+
+  const shortfallParts: string[] = [];
+  if (prioritySummary.singleShortfall > 0) {
+    shortfallParts.push(`单选缺 ${prioritySummary.singleShortfall} 题`);
+  }
+  if (prioritySummary.multipleShortfall > 0) {
+    shortfallParts.push(`多选缺 ${prioritySummary.multipleShortfall} 题`);
+  }
   return (
     <div className="mx-auto max-w-2xl space-y-5 px-3 py-6 sm:px-6 sm:py-10">
       <Card radius="3xl" className="bui-enter p-4 text-center sm:p-8" style={enterStyle(0)}>
@@ -104,6 +132,49 @@ export const MockLobby: React.FC<MockLobbyProps> = ({
             );
           })}
         </div>
+
+        <div className="mx-auto mt-4 max-w-lg rounded-2xl border border-zinc-200 bg-zinc-50/70 px-4 py-3 text-left dark:border-zinc-800 dark:bg-zinc-900/50">
+          <div className="flex items-center justify-between gap-3">
+            <label
+              htmlFor="mock-priority-switch"
+              className="flex min-w-0 cursor-pointer flex-wrap items-center gap-1.5 select-none"
+            >
+              <span className="text-sm font-medium text-zinc-950 dark:text-zinc-50">
+                新题 / 错题优先
+              </span>
+              <Badge variant="subtle" size="sm">
+                智能防重复
+              </Badge>
+            </label>
+            <SwitchPill
+              id="mock-priority-switch"
+              size="sm"
+              checked={priorityMode}
+              onCheckedChange={onTogglePriorityMode}
+            />
+          </div>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500 tabular-nums dark:text-zinc-400">
+            {priorityMode
+              ? `当前题源余量：未做 ${prioritySummary.unseenSingle} 单 / ${prioritySummary.unseenMultiple} 多 · 待攻克错题 ${prioritySummary.wrongSingle} 单 / ${prioritySummary.wrongMultiple} 多`
+              : '已切为纯随机分层抽卷，不避开历史已做题（适合考前无偏估分）。'}
+          </p>
+        </div>
+
+        {priorityMode && !prioritySummary.canBuildFullPriorityExam && (
+          <InlineAlert
+            tone="warning"
+            className="mx-auto mt-3 max-w-lg text-left"
+            title="当前新题与错题不足以组成一套完整新卷"
+            description={`当前「${currentSourceLabel}」${shortfallParts.join('、')}，开考时将自动用最久未刷的熟题补足，并尽量避开上一套刚做过的题。`}
+            action={
+              canExpandToAllDedup ? (
+                <Button variant="outline" size="xs" onClick={() => onChangeSource('all_dedup')}>
+                  切换至「三套合并去重」获取更多新题
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
 
         <div className="mt-7">
           <Button size="lg" onClick={onStartExam} className="rounded-full px-8 shadow-xs">
