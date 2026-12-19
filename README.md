@@ -5,7 +5,7 @@
 
 由 **布谷 (Buugoo)** 出品，基于 **BUI 2.0 极简黑白建筑美学（Zinc / Monochrome Architectural UI）** 全面打造的 **布谷 (Buugoo) · 马原备考通**（《马克思主义基本原理》备考与全真机考模拟系统）。纯前端静态构建，支持 **PWA 离线安装**、**Linux 服务器一键部署与平滑升级**、**Docker Compose 容器化部署** 以及 **Windows / macOS / 单文件离线使用**。
 
-完整收录 **三套期末题库共 1,813 题**（去重后 1,623 题），覆盖「先背知识点（挖空自测）→ 章节刷题（24 秒配速 + 考点速查）→ 30 分钟全真机考模拟 → 错题本与艾宾浩斯抗遗忘复习」全流程。
+完整收录 **三套期末题库共 1,826 题**（去重后 1,636 题），覆盖「先背知识点（挖空自测）→ 章节刷题（24 秒配速 + 考点速查）→ 30 分钟全真机考模拟 → 错题本与艾宾浩斯抗遗忘复习」全流程。
 
 ---
 
@@ -21,7 +21,7 @@
 - **纯黑白锌色建筑级界面**：彻底移除旧版视觉噪点，采用高对比度 Light（`#FFFFFF` / `#FAFAFA` + `1px` 细线边框）与深邃 Dark（`#000000` / `#09090B`）双主题系统，语义色（Emerald / Rose / Amber）仅用于正误反馈与考情警示。
 - **临界阻尼物理动效（Spring Motion）**：引入 BUI `SmoothTabs` 滑动导航胶囊、`RollingNumber` 机械数字滚轮、`Spoiler` 粒子消散挖空背诵遮罩、`HoldButton` 长按防误触确认、`Drawer` / `Dialog` 以及全局 `prefers-reduced-motion` 无障碍适配。
 - **高效率刷题工作流**：
-  - 三套题库智能去重（1,813 题 → 1,623 题），保留跨库来源标记。
+  - 三套题库智能去重（1,826 题 → 1,636 题），保留跨库来源标记。
   - 22 节知识点挖空背诵 + 刷题错题直达本节关联考点。
   - 单选/判断答对自动连刷、各小节断点续刷、24 秒单题配速提示、`⌘K` / `Ctrl+K` 全局搜题。
   - 30 分钟全真机考模拟、最薄弱 Top 3 小节诊断、错题红榜与连续答对 2 次自动移出机制。
@@ -172,16 +172,16 @@ curl -fsS http://127.0.0.1:19178/healthz
 
 ---
 
-## 📥 离线包直接下载（v2.10.0）
+## 📥 离线包直接下载（v2.10.1）
 
 前往 [GitHub Releases](https://github.com/HugehardJiang/mayuan-exam-prep/releases) 获取各平台免依赖离线包，所有产物均附带 `SHA256SUMS.txt`：
 
 | 适用平台 | 发行包文件名 | 使用方式 |
 | :--- | :--- | :--- |
-| **Linux 服务器** | `mayuan-exam-prep-linux-server-v2.10.0.tar.gz` | 配合 `deploy/install.sh --local-tarball` 离线部署或直接运行 `deploy/serve.py` |
-| **Windows** | `mayuan-exam-prep-windows-v2.10.0.zip` | 解压后双击 `启动软件_Windows.bat` |
-| **macOS** | `mayuan-exam-prep-macos-v2.10.0.zip` | 解压后双击 `启动软件_Mac.command` |
-| **全平台单文件** | `mayuan-exam-prep-offline-singlefile-v2.10.0.html` | 任意现代浏览器直接打开即可离线刷题 |
+| **Linux 服务器** | `mayuan-exam-prep-linux-server-v2.10.1.tar.gz` | 配合 `deploy/install.sh --local-tarball` 离线部署或直接运行 `deploy/serve.py` |
+| **Windows** | `mayuan-exam-prep-windows-v2.10.1.zip` | 解压后双击 `启动软件_Windows.bat` |
+| **macOS** | `mayuan-exam-prep-macos-v2.10.1.zip` | 解压后双击 `启动软件_Mac.command` |
+| **全平台单文件** | `mayuan-exam-prep-offline-singlefile-v2.10.1.html` | 任意现代浏览器直接打开即可离线刷题 |
 | **校验文件** | `SHA256SUMS.txt` | 执行 `sha256sum -c SHA256SUMS.txt` 校验完整性 |
 
 ---
@@ -192,8 +192,8 @@ curl -fsS http://127.0.0.1:19178/healthz
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | `1机考·核心库` | `原始题库/1机考.docx` | 0 | 377 | 232 | 609 |
 | `103·期末综合库` | `原始题库/103.docx` | 57 | 222 | 83 | 362 |
-| `1000·章节强化库` | `原始题库/1000.docx` | 0 | 841 | 1 | 842 |
-| **总计（去重后 1,623 题）** | **8 章 22 节** | **57** | **1,440** | **316** | **1,813** |
+| `1000·章节强化库` | `原始题库/1000.docx`（含补录 13 题） | 0 | 854 | 1 | 855 |
+| **总计（去重后 1,636 题）** | **8 章 22 节** | **57** | **1,453** | **316** | **1,826** |
 
 ---
 

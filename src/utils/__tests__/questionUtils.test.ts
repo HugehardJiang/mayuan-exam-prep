@@ -41,10 +41,10 @@ function makeRecord(questionId: string, overrides: Partial<QuestionRecord> = {})
 }
 
 describe('dedupeStudyQuestions', () => {
-  it('deduplicates 1813 raw questions down to 1623 canonical entries', () => {
-    expect(bank.questions).toHaveLength(1813);
+  it('deduplicates 1826 raw questions down to 1636 canonical entries', () => {
+    expect(bank.questions).toHaveLength(1826);
     const deduped = dedupeStudyQuestions(bank.questions);
-    expect(deduped).toHaveLength(1623);
+    expect(deduped).toHaveLength(1636);
 
     const mergedItems = deduped.filter((q) => q.mergedBankNames && q.mergedBankNames.length > 1);
     expect(mergedItems.length).toBeGreaterThan(0);

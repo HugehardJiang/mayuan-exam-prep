@@ -35,10 +35,10 @@ class DataIntegrityTests(unittest.TestCase):
         self.assertEqual(len(section_ids), 22)
         section_id_set = set(section_ids)
 
-        self.assertEqual(len(questions), 1813)
+        self.assertEqual(len(questions), 1826)
         self.assertEqual(banks["1jikao"]["totalCount"], 609)
         self.assertEqual(banks["103"]["totalCount"], 362)
-        self.assertEqual(banks["1000"]["totalCount"], 842)
+        self.assertEqual(banks["1000"]["totalCount"], 855)
 
         type_counts = {"judge": 0, "single": 0, "multiple": 0}
         seen_ids: set[str] = set()
@@ -63,7 +63,7 @@ class DataIntegrityTests(unittest.TestCase):
             if qtype in ("judge", "single"):
                 self.assertEqual(len(ans), 1, f"{qtype} question {qid} must have exactly 1 answer key")
 
-        self.assertEqual(type_counts, {"judge": 57, "single": 1440, "multiple": 316})
+        self.assertEqual(type_counts, {"judge": 57, "single": 1453, "multiple": 316})
 
     def test_knowledge_notes_cover_all_22_sections(self) -> None:
         q_data = json.loads((SRC_DATA / "questions.json").read_text(encoding="utf-8"))

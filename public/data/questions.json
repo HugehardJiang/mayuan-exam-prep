@@ -4,9 +4,9 @@
     "totalBanks": 3,
     "totalChapters": 8,
     "totalSections": 22,
-    "totalQuestions": 1813,
+    "totalQuestions": 1826,
     "judgeCount": 57,
-    "singleCount": 1440,
+    "singleCount": 1453,
     "multipleCount": 316,
     "generatedAt": "2026-12-11T06:46:42.489913+00:00"
   },
@@ -35,11 +35,11 @@
       "id": "1000",
       "name": "1000·章节强化库",
       "sourceFile": "1000.docx",
-      "description": "按教材章节细分练习库（841 单选 + 1 多选，共 842 题）",
+      "description": "按教材章节细分练习库（854 单选 + 1 多选，共 855 题）",
       "judgeCount": 0,
-      "singleCount": 841,
+      "singleCount": 854,
       "multipleCount": 1,
-      "totalCount": 842
+      "totalCount": 855
     }
   ],
   "chapters": [
@@ -73,9 +73,9 @@
           "index": 1,
           "title": "第一节 世界的多样性与物质统一性",
           "judgeCount": 9,
-          "singleCount": 185,
+          "singleCount": 186,
           "multipleCount": 33,
-          "totalCount": 227
+          "totalCount": 228
         },
         {
           "id": "ch1-s2",
@@ -83,9 +83,9 @@
           "index": 2,
           "title": "第二节 事物的普遍联系和变化发展",
           "judgeCount": 5,
-          "singleCount": 187,
+          "singleCount": 190,
           "multipleCount": 29,
-          "totalCount": 221
+          "totalCount": 224
         },
         {
           "id": "ch1-s3",
@@ -111,9 +111,9 @@
           "index": 1,
           "title": "第一节 实践与认识",
           "judgeCount": 1,
-          "singleCount": 140,
+          "singleCount": 143,
           "multipleCount": 33,
-          "totalCount": 174
+          "totalCount": 177
         },
         {
           "id": "ch2-s2",
@@ -121,9 +121,9 @@
           "index": 2,
           "title": "第二节 真理与价值",
           "judgeCount": 8,
-          "singleCount": 60,
+          "singleCount": 64,
           "multipleCount": 18,
-          "totalCount": 86
+          "totalCount": 90
         },
         {
           "id": "ch2-s3",
@@ -149,9 +149,9 @@
           "index": 1,
           "title": "第一节 人类社会的存在与发展",
           "judgeCount": 1,
-          "singleCount": 238,
+          "singleCount": 240,
           "multipleCount": 22,
-          "totalCount": 261
+          "totalCount": 263
         },
         {
           "id": "ch3-s2",
@@ -43570,6 +43570,44 @@
       ]
     },
     {
+      "id": "1000-ch1-s1-s-113",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch1",
+      "chapterTitle": "第一章 世界的物质性及发展规律",
+      "sectionId": "ch1-s1",
+      "sectionTitle": "第一节 世界的多样性与物质统一性",
+      "type": "single",
+      "number": 113,
+      "stem": "人类对自然界的全部“统治”力量在于（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "人类必须依赖自然，因为自然环境是人类社会存在和发展的前提"
+        },
+        {
+          "key": "B",
+          "text": "人类能征服和改造自然"
+        },
+        {
+          "key": "C",
+          "text": "人类能够维护生态平衡"
+        },
+        {
+          "key": "D",
+          "text": "人类能认识和利用自然规律"
+        }
+      ],
+      "answer": [
+        "D"
+      ],
+      "answerStr": "D",
+      "explanation": "恩格斯指出，我们对自然界的全部“统治”力量，就在于我们比其他一切生物强，能够认识和正确运用自然规律。尊重客观规律是正确发挥主观能动性的前提，而非盲目征服自然，故选 D。",
+      "notePointIds": [
+        "ch1-s1-p12"
+      ]
+    },
+    {
       "id": "1000-ch1-s2-s-001",
       "bankId": "1000",
       "bankName": "1000·章节强化库",
@@ -48059,6 +48097,121 @@
       ]
     },
     {
+      "id": "1000-ch1-s2-s-119",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch1",
+      "chapterTitle": "第一章 世界的物质性及发展规律",
+      "sectionId": "ch1-s2",
+      "sectionTitle": "第二节 事物的普遍联系和变化发展",
+      "type": "single",
+      "number": 119,
+      "stem": "在矛盾双方力量的对比中起主导作用的是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "事物的内部矛盾"
+        },
+        {
+          "key": "B",
+          "text": "事物的特殊矛盾"
+        },
+        {
+          "key": "C",
+          "text": "事物的主要矛盾"
+        },
+        {
+          "key": "D",
+          "text": "矛盾的主要方面"
+        }
+      ],
+      "answer": [
+        "D"
+      ],
+      "answerStr": "D",
+      "explanation": "在每一对矛盾内部，矛盾双方力量发展是不平衡的，其中处于支配地位、起主导作用的一方是矛盾的主要方面，事物的性质主要是由主要矛盾的主要方面决定的。主要矛盾是复杂事物众多矛盾中起决定作用的矛盾，注意区分，故选 D。",
+      "notePointIds": [
+        "ch1-s2-p3"
+      ]
+    },
+    {
+      "id": "1000-ch1-s2-s-120",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch1",
+      "chapterTitle": "第一章 世界的物质性及发展规律",
+      "sectionId": "ch1-s2",
+      "sectionTitle": "第二节 事物的普遍联系和变化发展",
+      "type": "single",
+      "number": 120,
+      "stem": "中国古代哲学家李贽提出“是非无定质”，这种观点是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "唯物主义的"
+        },
+        {
+          "key": "B",
+          "text": "唯心主义的"
+        },
+        {
+          "key": "C",
+          "text": "形而上学的"
+        },
+        {
+          "key": "D",
+          "text": "相对主义的"
+        }
+      ],
+      "answer": [
+        "D"
+      ],
+      "answerStr": "D",
+      "explanation": "“是非无定质”片面夸大是非标准的变动性与相对性，否认事物性质和真理标准的相对稳定性与客观确定性，把一切差异都说成没有固定界限，属于典型的相对主义观点，故选 D。",
+      "notePointIds": [
+        "ch1-s2-p7",
+        "ch1-s2-p1"
+      ]
+    },
+    {
+      "id": "1000-ch1-s2-s-121",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch1",
+      "chapterTitle": "第一章 世界的物质性及发展规律",
+      "sectionId": "ch1-s2",
+      "sectionTitle": "第二节 事物的普遍联系和变化发展",
+      "type": "single",
+      "number": 121,
+      "stem": "中国古代哲学提出：“无独必有对”，“独中又有自对”，这是一种（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "矛盾的观点"
+        },
+        {
+          "key": "B",
+          "text": "矛盾对立无限性的观点"
+        },
+        {
+          "key": "C",
+          "text": "一分为二的观点"
+        },
+        {
+          "key": "D",
+          "text": "对立统一的观点"
+        }
+      ],
+      "answer": [
+        "B"
+      ],
+      "answerStr": "B",
+      "explanation": "“无独必有对”说明一切事物都有对立面，“独中又有自对”进一步指出对立的每一方内部又包含新的对立面，层层展开、无限可分，集中体现了矛盾对立无限性（普遍存在于一切事物及其内部过程）的辩证思想，故选 B。",
+      "notePointIds": [
+        "ch1-s2-p2"
+      ]
+    },
+    {
       "id": "1000-ch1-s2-m-001",
       "bankId": "1000",
       "bankName": "1000·章节强化库",
@@ -51297,6 +51450,121 @@
       ]
     },
     {
+      "id": "1000-ch2-s1-s-078",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch2",
+      "chapterTitle": "第二章 实践与认识及其发展规律",
+      "sectionId": "ch2-s1",
+      "sectionTitle": "第一节 实践与认识",
+      "type": "single",
+      "number": 78,
+      "stem": "“知也者，固以行为功者也；行也者，不以知为功者也”，这种观点是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "重视认识对实践的作用"
+        },
+        {
+          "key": "B",
+          "text": "重视实践对认识的作用"
+        },
+        {
+          "key": "C",
+          "text": "认为认识可以脱离实践"
+        },
+        {
+          "key": "D",
+          "text": "认为实践可以脱离认识"
+        }
+      ],
+      "answer": [
+        "B"
+      ],
+      "answerStr": "B",
+      "explanation": "王夫之这句话意为“认识本来要靠实践来见功效，而实践并不单靠认识来见功效”，强调实践（行）对于认识（知）的决定性作用与检验功效，体现了重视实践对认识作用的思想，故选 B。",
+      "notePointIds": [
+        "ch2-s1-p2"
+      ]
+    },
+    {
+      "id": "1000-ch2-s1-s-079",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch2",
+      "chapterTitle": "第二章 实践与认识及其发展规律",
+      "sectionId": "ch2-s1",
+      "sectionTitle": "第一节 实践与认识",
+      "type": "single",
+      "number": 79,
+      "stem": "中国哲学史上关于知行关系问题的优良传统是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "知行并进推动认识不断发展"
+        },
+        {
+          "key": "B",
+          "text": "知难行易"
+        },
+        {
+          "key": "C",
+          "text": "强调行是知行统一的基础"
+        },
+        {
+          "key": "D",
+          "text": "因知以进行"
+        }
+      ],
+      "answer": [
+        "C"
+      ],
+      "answerStr": "C",
+      "explanation": "中国传统哲学中的唯物主义思想家（如荀子、王夫之等）普遍强调“行”先于“知”、“行”高于“知”，突出“行”在知行统一中的基础地位，这也是中国哲学史知行观的重要优良传统，故选 C。",
+      "notePointIds": [
+        "ch2-s1-p2"
+      ]
+    },
+    {
+      "id": "1000-ch2-s1-s-080",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch2",
+      "chapterTitle": "第二章 实践与认识及其发展规律",
+      "sectionId": "ch2-s1",
+      "sectionTitle": "第一节 实践与认识",
+      "type": "single",
+      "number": 80,
+      "stem": "中国哲学家王夫之认为：“由行而行则知，由知而知所行”，“行可兼知，行高于知”，这种观点是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "唯心主义的知行观"
+        },
+        {
+          "key": "B",
+          "text": "形而上学的知行观"
+        },
+        {
+          "key": "C",
+          "text": "辩证唯物主义的知行观"
+        },
+        {
+          "key": "D",
+          "text": "旧唯物主义的知行观"
+        }
+      ],
+      "answer": [
+        "D"
+      ],
+      "answerStr": "D",
+      "explanation": "王夫之肯定“行”是“知”的基础和归宿，具有鲜明的唯物主义倾向；但作为中国古代哲学家，他尚未形成科学的社会实践观，其思想属于历史上的旧唯物主义（古代朴素唯物主义）知行观，而非马克思主义的辩证唯物主义知行观，故选 D。",
+      "notePointIds": [
+        "ch2-s1-p2",
+        "ch2-s1-p3"
+      ]
+    },
+    {
       "id": "1000-ch2-s2-s-001",
       "bankId": "1000",
       "bankName": "1000·章节强化库",
@@ -52400,6 +52668,159 @@
       "notePointIds": [
         "ch2-s2-p1",
         "ch2-s2-p5"
+      ]
+    },
+    {
+      "id": "1000-ch2-s2-s-030",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch2",
+      "chapterTitle": "第二章 实践与认识及其发展规律",
+      "sectionId": "ch2-s2",
+      "sectionTitle": "第二节 真理与价值",
+      "type": "single",
+      "number": 30,
+      "stem": "在真理观问题上，旧唯物主义和辩证唯物主义的根本区别在于是否承认（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "真理的本性是主观和客观相符合"
+        },
+        {
+          "key": "B",
+          "text": "真理的客观性"
+        },
+        {
+          "key": "C",
+          "text": "真理的辩证法"
+        },
+        {
+          "key": "D",
+          "text": "物质世界的可知性"
+        }
+      ],
+      "answer": [
+        "C"
+      ],
+      "answerStr": "C",
+      "explanation": "旧唯物主义和辩证唯物主义在真理观上都承认世界可知性、真理客观性及主客观相符合（A、B、D 均为共同点），二者的根本分歧在于是否把辩证法运用于真理观，即是否承认真理是绝对性与相对性的辩证统一（真理的辩证法），故选 C。",
+      "notePointIds": [
+        "ch2-s2-p2",
+        "ch2-s2-p1"
+      ]
+    },
+    {
+      "id": "1000-ch2-s2-s-031",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch2",
+      "chapterTitle": "第二章 实践与认识及其发展规律",
+      "sectionId": "ch2-s2",
+      "sectionTitle": "第二节 真理与价值",
+      "type": "single",
+      "number": 31,
+      "stem": "主体和客体之间的价值关系是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "改造与被改造的关系"
+        },
+        {
+          "key": "B",
+          "text": "反映与被反映的关系"
+        },
+        {
+          "key": "C",
+          "text": "需要与满足需要的关系"
+        },
+        {
+          "key": "D",
+          "text": "评价与被评价的关系"
+        }
+      ],
+      "answer": [
+        "C"
+      ],
+      "answerStr": "C",
+      "explanation": "在主客体多重关系中，改造与被改造属于实践关系，反映与被反映属于认识关系，而价值关系本质上表现为主体需要与客体属性满足主体需要之间的关系，故选 C。",
+      "notePointIds": [
+        "ch2-s2-p6"
+      ]
+    },
+    {
+      "id": "1000-ch2-s2-s-032",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch2",
+      "chapterTitle": "第二章 实践与认识及其发展规律",
+      "sectionId": "ch2-s2",
+      "sectionTitle": "第二节 真理与价值",
+      "type": "single",
+      "number": 32,
+      "stem": "“听其言必责其用，观其行必求其功”，其涵义是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "强调认识对实践的作用"
+        },
+        {
+          "key": "B",
+          "text": "强调实践对认识的检验作用"
+        },
+        {
+          "key": "C",
+          "text": "认为认识可以脱离实践"
+        },
+        {
+          "key": "D",
+          "text": "认为实践可以脱离认识"
+        }
+      ],
+      "answer": [
+        "B"
+      ],
+      "answerStr": "B",
+      "explanation": "该语出自韩非子，意思是听取言论必须考察其实际效用，观察行动必须追求其实际功效，强调以实际结果和实践成效作为检验言论与认识正确与否的标准，即实践对认识的检验作用，故选 B。",
+      "notePointIds": [
+        "ch2-s2-p3"
+      ]
+    },
+    {
+      "id": "1000-ch2-s2-s-033",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch2",
+      "chapterTitle": "第二章 实践与认识及其发展规律",
+      "sectionId": "ch2-s2",
+      "sectionTitle": "第二节 真理与价值",
+      "type": "single",
+      "number": 33,
+      "stem": "在阶级社会里，真理的根本属性是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "阶级性"
+        },
+        {
+          "key": "B",
+          "text": "客观性"
+        },
+        {
+          "key": "C",
+          "text": "主观性"
+        },
+        {
+          "key": "D",
+          "text": "相对性"
+        }
+      ],
+      "answer": [
+        "B"
+      ],
+      "answerStr": "B",
+      "explanation": "客观性是真理的本质属性。即使在阶级社会中，人们对社会科学真理的认识和利用带有阶级立场倾向，但真理的内容本身仍是客观的，不以任何阶级的意志为转移，“真理面前人人平等”，真理没有阶级性，其根本属性始终是客观性，故选 B。",
+      "notePointIds": [
+        "ch2-s2-p1"
       ]
     },
     {
@@ -58105,6 +58526,83 @@
       "explanation": "地理环境是社会存在和发展的永恒、必要条件，能影响劳动生产率、制约生产部门分布、塑造经济发展特点与潜力，从而加速或延缓社会发展；但它不起决定作用，生产关系的性质由生产力状况决定，而非地理环境。",
       "notePointIds": [
         "ch3-s1-p6"
+      ]
+    },
+    {
+      "id": "1000-ch3-s1-s-145",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch3",
+      "chapterTitle": "第三章 人类社会及其发展规律",
+      "sectionId": "ch3-s1",
+      "sectionTitle": "第一节 人类社会的存在与发展",
+      "type": "single",
+      "number": 145,
+      "stem": "地理环境对社会发展的作用主要通过（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "对人的心理素质的影响才能实现"
+        },
+        {
+          "key": "B",
+          "text": "对人的心理结构的影响才能实现"
+        },
+        {
+          "key": "C",
+          "text": "对民族气质的影响才能实现"
+        },
+        {
+          "key": "D",
+          "text": "对生产过程的影响才能实现"
+        }
+      ],
+      "answer": [
+        "D"
+      ],
+      "answerStr": "D",
+      "explanation": "地理环境是人类社会生存和发展的永恒的、必要的条件，但不能直接决定社会制度的性质和更替；它对社会发展的加速或延缓作用，主要通过影响物质资料生产过程（如劳动对象、生产力发展条件）才能实现，故选 D。",
+      "notePointIds": [
+        "ch3-s1-p6"
+      ]
+    },
+    {
+      "id": "1000-ch3-s1-s-146",
+      "bankId": "1000",
+      "bankName": "1000·章节强化库",
+      "chapterId": "ch3",
+      "chapterTitle": "第三章 人类社会及其发展规律",
+      "sectionId": "ch3-s1",
+      "sectionTitle": "第一节 人类社会的存在与发展",
+      "type": "single",
+      "number": 146,
+      "stem": "社会政治结构的核心部分是（      ）",
+      "options": [
+        {
+          "key": "A",
+          "text": "政治法律制度"
+        },
+        {
+          "key": "B",
+          "text": "国家政权"
+        },
+        {
+          "key": "C",
+          "text": "国家"
+        },
+        {
+          "key": "D",
+          "text": "军队"
+        }
+      ],
+      "answer": [
+        "B"
+      ],
+      "answerStr": "B",
+      "explanation": "社会政治结构（即政治上层建筑）包括政治法律制度、军队、警察、法庭、监狱、政府部门、党派等组织和设施，其中国家政权居于主导地位，是整个政治上层建筑的核心，故选 B。",
+      "notePointIds": [
+        "ch3-s1-p4",
+        "ch3-s1-p9"
       ]
     },
     {
