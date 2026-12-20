@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import curatedBankRaw from './data/curated_bank.json';
@@ -35,6 +36,8 @@ import {
   type DailyStats,
   type FontScale,
   EBBINGHAUS_INTERVALS_MS,
+  NEW_SITE_HOST,
+  NEW_SITE_URL,
   QQ_GROUP_NUMBER,
   STORAGE_KEYS,
   applyAnswerRecord,
@@ -51,6 +54,7 @@ import {
   loadFontScale,
   loadLastSection,
   loadMasteredPoints,
+  loadMigrationNoticeSeen,
   loadOnboardingSeen,
   loadQuestionVotes,
   loadRecords,
@@ -74,6 +78,7 @@ import {
   saveFontScale,
   saveLastSection,
   saveMasteredPoints,
+  saveMigrationNoticeSeen,
   saveOnboardingSeen,
   saveQuestionVotes,
   saveRecords,
@@ -100,6 +105,7 @@ import {
   type StudySubMode,
 } from './components/LearningRadarPanel';
 import { MockExamModule } from './components/MockExamModule';
+import { MigrationModal } from './components/MigrationModal';
 import { OnboardingTour, type TourStepId } from './components/OnboardingTour';
 import { PracticeView } from './components/PracticeView';
 import type { GradedState } from './components/practice/PracticeFeedback';
@@ -265,6 +271,8 @@ export default function App() {
   const [cloudSyncModalOpen, setCloudSyncModalOpen] = useState(false);
   const [communitySeen, setCommunitySeen] = useState<boolean>(() => loadCommunityPromptSeen());
   const [communityManualOpen, setCommunityManualOpen] = useState(false);
+  const [migrationSeen, setMigrationSeen] = useState<boolean>(() => loadMigrationNoticeSeen());
+  const [migrationManualOpen, setMigrationManualOpen] = useState(false);
 
   useEffect(() => {
     const savedKey = loadVaultKey();
@@ -992,7 +1000,19 @@ export default function App() {
       ? Math.round((sessionStats.correct / sessionStats.answered) * 100)
       : null;
 
-  const tourActive = onboardingOpen && !showSplash && !setupModalOpen;
+  const migrationAutoOpen =
+    !migrationSeen &&
+    !showSplash &&
+    !setupModalOpen &&
+    !vaultModalOpen &&
+    !backupModalOpen &&
+    !cloudSyncModalOpen &&
+    !searchModalOpen &&
+    getQueryParam('tour') !== '1';
+
+  const migrationModalOpen = migrationManualOpen || migrationAutoOpen;
+
+  const tourActive = onboardingOpen && !showSplash && !setupModalOpen && !migrationModalOpen;
 
   const clearTourTimer = useCallback(() => {
     if (tourTimerRef.current !== null) {
@@ -1211,7 +1231,27 @@ export default function App() {
     setBackupModalOpen(true);
   }, []);
 
+  const handleCloseMigrationModal = useCallback(() => {
+    saveMigrationNoticeSeen(true);
+    setMigrationSeen(true);
+    setMigrationManualOpen(false);
+  }, []);
+
+  const handleOpenMigrationModal = useCallback(() => {
+    playSoftClick(soundEnabled);
+    setMigrationManualOpen(true);
+  }, [soundEnabled]);
+
+  const handleMigrationFallbackBackup = useCallback(() => {
+    saveMigrationNoticeSeen(true);
+    setMigrationSeen(true);
+    setMigrationManualOpen(false);
+    setBackupModalOpen(true);
+  }, []);
+
   const communityAutoOpen =
+    migrationSeen &&
+    !migrationModalOpen &&
     !communitySeen &&
     !showSplash &&
     !onboardingOpen &&
@@ -1345,6 +1385,35 @@ export default function App() {
           />
 
           <main className="pb-12">
+            {!zenMode && !tourActive && (
+              <div className="mx-auto max-w-[1380px] px-2.5 pt-2.5 sm:px-6">
+                <div className="flex flex-col gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/75 px-3.5 py-2.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/25 dark:bg-amber-950/25 dark:text-amber-100">
+                  <p className="min-w-0 leading-relaxed">
+                    马原已整合至思政新站{' '}
+                    <span className="bui-mono font-semibold">{NEW_SITE_HOST}</span>
+                    ，本独立站保留可用但不再更新。
+                  </p>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleOpenMigrationModal}
+                      className="inline-flex h-7 cursor-pointer items-center rounded-full border border-amber-300 bg-white px-2.5 text-[11px] font-medium text-amber-900 transition-colors hover:bg-amber-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-amber-500/40 dark:bg-zinc-950 dark:text-amber-200 dark:hover:bg-amber-900/40"
+                    >
+                      生成转移码
+                    </button>
+                    <a
+                      href={NEW_SITE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-7 items-center gap-1 rounded-full bg-zinc-900 px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                    >
+                      <span>前往新站</span>
+                      <ArrowUpRight aria-hidden="true" className="size-3" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
             {searchDrill ? (
               <div className="animate-page-in mx-auto max-w-3xl px-2.5 py-4 sm:px-6 sm:py-6">
                 <PracticeView
@@ -1501,6 +1570,22 @@ export default function App() {
                 <span>QQ 交流群：</span>
                 <span className="bui-mono font-medium tabular-nums">{QQ_GROUP_NUMBER}</span>
               </button>
+              <span
+                aria-hidden="true"
+                className="hidden text-zinc-300 sm:inline dark:text-zinc-700"
+              >
+                ·
+              </span>
+              <a
+                href={NEW_SITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-zinc-500 transition-colors duration-150 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
+              >
+                <span>思政新站：</span>
+                <span className="bui-mono font-medium">{NEW_SITE_HOST}</span>
+                <ArrowUpRight aria-hidden="true" className="size-3" />
+              </a>
             </footer>
           </main>
 
@@ -1596,6 +1681,17 @@ export default function App() {
           open={vaultModalOpen}
           onClose={() => setVaultModalOpen(false)}
           onSubmitPasscode={handleUnlockVault}
+        />
+
+        <MigrationModal
+          open={migrationModalOpen}
+          records={records}
+          examHistory={examHistory}
+          customNotesMap={customNotes}
+          examDate={examDate}
+          onClose={handleCloseMigrationModal}
+          onOpenBackupModal={handleMigrationFallbackBackup}
+          onNotify={notify}
         />
 
         <CommunityModal

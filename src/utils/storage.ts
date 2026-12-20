@@ -34,9 +34,12 @@ export const STORAGE_KEYS = {
   WRONG_BOOK_MODE: 'mayuan_prep_v1_wrong_book_mode',
   COMMUNITY_PROMPT_SEEN: 'mayuan_prep_v1_qq_group_1140860209_seen',
   MOCK_PRIORITY_MODE: 'mayuan_prep_v1_mock_priority_mode',
+  MIGRATION_NOTICE_SEEN: 'mayuan_prep_v1_sz_migration_seen',
 } as const;
 
 export const QQ_GROUP_NUMBER = '1140860209';
+export const NEW_SITE_URL = 'https://sz.buugoo.com/';
+export const NEW_SITE_HOST = 'sz.buugoo.com';
 
 export const WRONG_BOOK_SPACED_GAP_MS = 30 * 60 * 1000;
 
@@ -775,4 +778,16 @@ export function loadMockPriorityMode(): boolean {
 
 export function saveMockPriorityMode(enabled: boolean): void {
   safeSetString(STORAGE_KEYS.MOCK_PRIORITY_MODE, enabled ? 'true' : 'false');
+}
+
+export function loadMigrationNoticeSeen(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.MIGRATION_NOTICE_SEEN) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveMigrationNoticeSeen(seen: boolean): void {
+  safeSetString(STORAGE_KEYS.MIGRATION_NOTICE_SEEN, seen ? '1' : '0');
 }

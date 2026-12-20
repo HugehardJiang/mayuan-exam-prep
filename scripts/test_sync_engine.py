@@ -83,6 +83,7 @@ class SyncEngineTests(unittest.IsolatedAsyncioTestCase):
         code = up["code"]
         self.assertRegex(code, r"^\d{6}$")
         self.assertFalse(is_weak_sync_code(code))
+        self.assertEqual(up["ttlSec"], 600)
         self.assertEqual(up["recordCount"], 1)
 
         dl_body = json.dumps({"code": code}).encode("utf-8")

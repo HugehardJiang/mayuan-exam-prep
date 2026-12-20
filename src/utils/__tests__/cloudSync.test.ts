@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CloudSyncError, downloadCloudSync, uploadCloudSync } from '../cloudSync';
+import {
+  CloudSyncError,
+  DEFAULT_SYNC_TTL_SEC,
+  downloadCloudSync,
+  formatSyncCountdown,
+  uploadCloudSync,
+} from '../cloudSync';
 import { buildBackupPayload } from '../storage';
 
 const sampleBackup = buildBackupPayload({
@@ -29,14 +35,14 @@ describe('cloudSync client', () => {
     vi.unstubAllGlobals();
   });
 
-  it('uploads backup payload and returns 6-digit metadata', async () => {
+  it('uploads backup payload and returns 6-digit metadata with 10-minute TTL default', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
           ok: true,
           code: '492817',
-          ttlSec: 60,
-          expiresAt: 1700000060000,
+          ttlSec: 600,
+          expiresAt: 1700000600000,
           compressedBytes: 312,
           recordCount: 1,
           examCount: 0,
@@ -49,12 +55,32 @@ describe('cloudSync client', () => {
 
     const res = await uploadCloudSync(sampleBackup);
     expect(res.code).toBe('492817');
-    expect(res.ttlSec).toBe(60);
+    expect(res.ttlSec).toBe(600);
     expect(res.recordCount).toBe(1);
     expect(fetchMock).toHaveBeenCalledWith(
       './api/sync/upload',
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+
+  it('falls back to DEFAULT_SYNC_TTL_SEC (600s) and formats countdown cleanly', async () => {
+    expect(DEFAULT_SYNC_TTL_SEC).toBe(600);
+    expect(formatSyncCountdown(600)).toBe('10:00');
+    expect(formatSyncCountdown(598)).toBe('09:58');
+    expect(formatSyncCountdown(45)).toBe('45s');
+    expect(formatSyncCountdown(0)).toBe('0s');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ ok: true, code: '583920' }), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    const res = await uploadCloudSync(sampleBackup);
+    expect(res.ttlSec).toBe(600);
   });
 
   it('downloads and validates backup payload for valid 6-digit code', async () => {

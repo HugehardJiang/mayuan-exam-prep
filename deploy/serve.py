@@ -858,8 +858,13 @@ class AsyncHttpServer:
             if self.telemetry is not None
             else tuple(o.strip().rstrip("/") for o in origins_raw.split(",") if o.strip())
         )
+        sync_allowed_origins = (
+            allowed_origins
+            if "https://sz.buugoo.com" in allowed_origins
+            else (*allowed_origins, "https://sz.buugoo.com")
+        )
         if origin_header and not is_origin_allowed_for_host(
-            origin_header, host_header, allowed_origins
+            origin_header, host_header, sync_allowed_origins
         ):
             writer.write(ERR_403_KA if keep_alive else ERR_403_CLOSE)
             await writer.drain()
@@ -1066,8 +1071,13 @@ class AsyncHttpServer:
             if self.telemetry is not None
             else tuple(o.strip().rstrip("/") for o in origins_raw.split(",") if o.strip())
         )
+        sync_allowed_origins = (
+            allowed_origins
+            if "https://sz.buugoo.com" in allowed_origins
+            else (*allowed_origins, "https://sz.buugoo.com")
+        )
         if origin_header and not is_origin_allowed_for_host(
-            origin_header, host_header, allowed_origins
+            origin_header, host_header, sync_allowed_origins
         ):
             writer.write(ERR_403_KA if keep_alive else ERR_403_CLOSE)
             await writer.drain()

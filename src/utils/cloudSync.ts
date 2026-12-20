@@ -13,6 +13,20 @@ export class CloudSyncError extends Error {
   }
 }
 
+export const DEFAULT_SYNC_TTL_SEC = 600;
+
+export function formatSyncCountdown(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  if (s >= 60) {
+    const mm = Math.floor(s / 60)
+      .toString()
+      .padStart(2, '0');
+    const ss = (s % 60).toString().padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+  return `${s}s`;
+}
+
 export interface CloudSyncUploadResult {
   code: string;
   ttlSec: number;
@@ -88,8 +102,11 @@ export async function uploadCloudSync(payload: BackupPayload): Promise<CloudSync
 
   return {
     code: data.code,
-    ttlSec: typeof data.ttlSec === 'number' ? data.ttlSec : 60,
-    expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : Date.now() + 60_000,
+    ttlSec: typeof data.ttlSec === 'number' ? data.ttlSec : DEFAULT_SYNC_TTL_SEC,
+    expiresAt:
+      typeof data.expiresAt === 'number'
+        ? data.expiresAt
+        : Date.now() + DEFAULT_SYNC_TTL_SEC * 1000,
     compressedBytes: typeof data.compressedBytes === 'number' ? data.compressedBytes : 0,
     recordCount:
       typeof data.recordCount === 'number' ? data.recordCount : Object.keys(payload.records).length,
